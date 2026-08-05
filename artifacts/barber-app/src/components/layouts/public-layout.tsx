@@ -22,7 +22,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
         <div className="container flex h-16 items-center justify-between mx-auto px-4">
           <Link href="/" className="flex items-center gap-2 text-primary group">
             <img src="/logo.jpg" alt="Logo" className="h-10 w-10 rounded-sm object-cover" />
-            <span className="font-serif text-xl font-bold text-foreground">BarberHub</span>
+            <span className="font-serif text-xl font-bold text-foreground">Mk Barbershop Unissex</span>
           </Link>
 
           <div className="flex items-center gap-4">
@@ -96,7 +96,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           <div className="space-y-4">
             <Link href="/" className="flex items-center gap-2 text-primary">
               <Scissors className="h-5 w-5" />
-              <span className="font-serif text-xl font-bold text-foreground">BarberHub</span>
+              <span className="font-serif text-xl font-bold text-foreground">Mk Barbershop Unissex</span>
             </Link>
             <p className="text-sm text-muted-foreground">
               A experiência premium de barbearia e cuidados pessoais, agora na palma da sua mão.
@@ -128,7 +128,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="container mx-auto px-4 mt-8 pt-8 border-t border-border text-center text-sm text-muted-foreground">
-          &copy; {new Date().getFullYear()} BarberHub. Todos os direitos reservados.
+          &copy; {new Date().getFullYear()} Mk Barbershop Unissex. Todos os direitos reservados.
         </div>
       </footer>
     </div>

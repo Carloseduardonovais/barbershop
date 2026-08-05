@@ -28,7 +28,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         <div className="p-6">
           <Link href="/" className="flex items-center gap-2 text-primary">
             <Scissors className="h-6 w-6" />
-            <span className="font-serif text-xl font-bold text-foreground">BarberHub</span>
+            <span className="font-serif text-xl font-bold text-foreground">Mk Barbershop Unissex</span>
           </Link>
         </div>
         <div className="flex-1 px-4 space-y-1 overflow-y-auto mt-4">
@@ -75,8 +75,8 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       {/* Mobile Nav */}
       <div className="md:hidden flex items-center justify-between p-4 bg-card border-b border-border fixed top-0 w-full z-30">
         <Link href="/" className="flex items-center gap-2 text-primary">
-          <Scissors className="h-5 w-5" />
-          <span className="font-serif text-lg font-bold text-foreground">BarberHub</span>
+          <img src="/logo.jpg" alt="Logo" className="h-7 w-7 rounded-sm object-cover" />
+          <span className="font-serif text-lg font-bold text-foreground">Mk Barbershop Unissex</span>
         </Link>
         <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
