@@ -1,0 +1,116 @@
+Aprovo a arquitetura com os seguintes ajustes e respostas:
+
+1. WhatsApp
+
+Utilizar Evolution API.
+
+Quero que toda a integração seja preparada para permitir trocar futuramente para a API Oficial da Meta sem grandes alterações.
+
+Toda a comunicação com WhatsApp deve ficar isolada em um Service.
+
+--------------------------------------------
+
+2. Intervalo da agenda
+
+30 minutos.
+
+Cada serviço terá uma duração configurável.
+
+Exemplos:
+
+Barba: 30 minutos
+
+Corte: 30 minutos
+
+Corte + Barba: 60 minutos
+
+Pigmentação: 30 minutos
+
+Manicure: 45 minutos
+
+Pedicure: 60 minutos
+
+O sistema deverá bloquear automaticamente os próximos horários conforme a duração do serviço.
+
+--------------------------------------------
+
+3. Cancelamento
+
+Sim.
+
+O cliente poderá cancelar até 2 horas antes.
+
+Após esse prazo somente o administrador poderá cancelar.
+
+--------------------------------------------
+
+4. Comissão
+
+Não implementar nesta primeira versão.
+
+A estrutura pode ficar preparada no banco de dados, mas nenhuma regra de comissão deverá ser desenvolvida agora.
+
+--------------------------------------------
+
+5. Pagamentos
+
+Confirmado.
+
+Nesta primeira versão NÃO haverá pagamento online.
+
+O cliente apenas escolherá como pretende pagar.
+
+Opções:
+
+- Pix
+- Cartão
+- Dinheiro
+
+O pagamento será realizado presencialmente.
+
+Remover Stripe, QR Code PIX e qualquer integração financeira desta primeira versão.
+
+--------------------------------------------
+
+6. Nome
+
+Nome da aplicação:
+
+BarberHub
+
+Nome da Barbearia:
+
+Quero que seja configurável pelo painel administrativo.
+
+Não deixar nome fixo no código.
+
+--------------------------------------------
+
+Também quero fazer alguns ajustes na arquitetura:
+
+- Não utilizar Clerk.
+Prefiro autenticação própria utilizando JWT + bcrypt + Refresh Token.
+
+- O frontend deve ser desenvolvido em React + Vite + TypeScript + Tailwind CSS.
+
+- Backend em Node.js + Express + Drizzle ORM + PostgreSQL.
+
+- Toda a arquitetura deve ser modular.
+
+- Todas as integrações (WhatsApp, banco, autenticação, notificações) devem ficar desacopladas através de Services.
+
+- O sistema deve funcionar perfeitamente em celulares e computadores.
+
+- O administrador poderá alterar:
+  • horários de funcionamento;
+  • serviços;
+  • preços;
+  • duração dos serviços;
+  • produtos;
+  • profissionais.
+
+- O sistema deverá ser preparado para múltiplas filiais no futuro, embora inicialmente exista apenas uma.
+
+- Criar um painel administrativo moderno com Dashboard.
+
+Após esses ajustes, pode iniciar a implementação da Fase 1.

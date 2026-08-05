@@ -1,8 +1,26 @@
-import { Router, type IRouter } from "express";
-import healthRouter from "./health";
+import { Router } from "express";
+import health from "./health";
+import auth from "./auth";
+import professionals from "./professionals";
+import services from "./services";
+import clients from "./clients";
+import appointments from "./appointments";
+import availability from "./availability";
+import inventory from "./inventory";
+import settings from "./settings";
+import dashboard from "./dashboard";
 
-const router: IRouter = Router();
+const router = Router();
 
-router.use(healthRouter);
+router.use("/healthz", health);
+router.use("/auth", auth);
+router.use("/professionals", professionals);
+router.use("/services", services);
+router.use("/clients", clients);
+router.use("/appointments", appointments);
+router.use("/availability", availability);
+router.use("/inventory", inventory);
+router.use("/settings", settings);
+router.use("/dashboard", dashboard);
 
 export default router;

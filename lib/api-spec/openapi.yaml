@@ -3,13 +3,32 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: BarberHub API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: professionals
+    description: Professional management
+  - name: services
+    description: Service catalog
+  - name: clients
+    description: Client management
+  - name: appointments
+    description: Appointment scheduling
+  - name: availability
+    description: Slot availability
+  - name: inventory
+    description: Inventory management
+  - name: settings
+    description: System settings
+  - name: dashboard
+    description: Dashboard and reports
+
 paths:
   /healthz:
     get:
@@ -24,7 +43,986 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── Auth ──────────────────────────────────────────────────────────────────
+
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Email already in use
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+
+  /auth/refresh:
+    post:
+      operationId: refreshToken
+      tags: [auth]
+      summary: Exchange a refresh token for a new access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid or expired refresh token
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Revoke the current refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshInput"
+      responses:
+        "204":
+          description: Logged out
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get authenticated user profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+
+  # ─── Professionals ─────────────────────────────────────────────────────────
+
+  /professionals:
+    get:
+      operationId: listProfessionals
+      tags: [professionals]
+      summary: List all active professionals (public for booking)
+      parameters:
+        - in: query
+          name: specialty
+          schema:
+            type: string
+            enum: [barber, manicurist, both]
+        - in: query
+          name: active
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Professional"
+    post:
+      operationId: createProfessional
+      tags: [professionals]
+      summary: Create a professional (admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfessionalInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Professional"
+
+  /professionals/{id}:
+    get:
+      operationId: getProfessional
+      tags: [professionals]
+      summary: Get a professional by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Professional"
+        "404":
+          description: Not found
+    put:
+      operationId: updateProfessional
+      tags: [professionals]
+      summary: Update a professional (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfessionalUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Professional"
+    delete:
+      operationId: deleteProfessional
+      tags: [professionals]
+      summary: Deactivate a professional (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /professionals/{id}/schedule:
+    get:
+      operationId: getProfessionalSchedule
+      tags: [professionals]
+      summary: Get the professional's weekly schedule
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScheduleSlot"
+    put:
+      operationId: updateProfessionalSchedule
+      tags: [professionals]
+      summary: Replace the professional's weekly schedule (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ScheduleSlot"
+
+  # ─── Services ──────────────────────────────────────────────────────────────
+
+  /services:
+    get:
+      operationId: listServices
+      tags: [services]
+      summary: List all services (public)
+      parameters:
+        - in: query
+          name: category
+          schema:
+            type: string
+            enum: [hair, beard, manicure, pedicure, combo]
+        - in: query
+          name: active
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Service"
+    post:
+      operationId: createService
+      tags: [services]
+      summary: Create a service (admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+
+  /services/{id}:
+    get:
+      operationId: getService
+      tags: [services]
+      summary: Get a service by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+    put:
+      operationId: updateService
+      tags: [services]
+      summary: Update a service (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+    delete:
+      operationId: deleteService
+      tags: [services]
+      summary: Deactivate a service (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Clients ───────────────────────────────────────────────────────────────
+
+  /clients:
+    get:
+      operationId: listClients
+      tags: [clients]
+      summary: List clients (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: page
+          schema:
+            type: number
+            default: 1
+        - in: query
+          name: limit
+          schema:
+            type: number
+            default: 20
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientListResponse"
+    post:
+      operationId: createClient
+      tags: [clients]
+      summary: Create a client profile (admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+
+  /clients/me:
+    get:
+      operationId: getMyClientProfile
+      tags: [clients]
+      summary: Get the current user's client profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+    put:
+      operationId: updateMyClientProfile
+      tags: [clients]
+      summary: Update the current user's client profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+
+  /clients/{id}:
+    get:
+      operationId: getClient
+      tags: [clients]
+      summary: Get a client by ID (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+    put:
+      operationId: updateClient
+      tags: [clients]
+      summary: Update a client (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+
+  # ─── Appointments ──────────────────────────────────────────────────────────
+
+  /appointments:
+    get:
+      operationId: listAppointments
+      tags: [appointments]
+      summary: List appointments (scoped by role)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: professionalId
+          schema:
+            type: string
+        - in: query
+          name: clientId
+          schema:
+            type: string
+        - in: query
+          name: date
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [pending, confirmed, in_progress, completed, cancelled, no_show]
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Appointment"
+    post:
+      operationId: createAppointment
+      tags: [appointments]
+      summary: Create an appointment
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppointmentInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+        "400":
+          description: Slot unavailable or validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Scheduling conflict
+
+  /appointments/{id}:
+    get:
+      operationId: getAppointment
+      tags: [appointments]
+      summary: Get an appointment by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+    patch:
+      operationId: updateAppointmentStatus
+      tags: [appointments]
+      summary: Update appointment status or notes
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppointmentStatusUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+    delete:
+      operationId: cancelAppointment
+      tags: [appointments]
+      summary: Cancel an appointment
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelAppointmentInput"
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+        "403":
+          description: Cancellation window has passed
+
+  /appointments/{id}/payment:
+    post:
+      operationId: recordAppointmentPayment
+      tags: [appointments]
+      summary: Record payment for an appointment (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentInput"
+      responses:
+        "201":
+          description: Payment recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+
+  # ─── Availability ──────────────────────────────────────────────────────────
+
+  /availability:
+    get:
+      operationId: getAvailability
+      tags: [availability]
+      summary: Get available time slots for a professional on a given date
+      parameters:
+        - in: query
+          name: professionalId
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: date
+          required: true
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: serviceIds
+          required: true
+          schema:
+            type: string
+          description: Comma-separated list of service IDs to compute total duration
+      responses:
+        "200":
+          description: List of available slots
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilityResponse"
+
+  # ─── Inventory ─────────────────────────────────────────────────────────────
+
+  /inventory:
+    get:
+      operationId: listProducts
+      tags: [inventory]
+      summary: List all products (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: lowStock
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: createProduct
+      tags: [inventory]
+      summary: Create a product (admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /inventory/{id}:
+    get:
+      operationId: getProduct
+      tags: [inventory]
+      summary: Get a product by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    put:
+      operationId: updateProduct
+      tags: [inventory]
+      summary: Update a product (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: deleteProduct
+      tags: [inventory]
+      summary: Delete a product (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+
+  /inventory/{id}/movements:
+    get:
+      operationId: listProductMovements
+      tags: [inventory]
+      summary: List movements for a product
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductMovement"
+    post:
+      operationId: createProductMovement
+      tags: [inventory]
+      summary: Register a stock movement (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductMovementInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductMovement"
+
+  # ─── Settings ──────────────────────────────────────────────────────────────
+
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get system settings (public)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    put:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update system settings (admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsUpdate"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+
+  # ─── Dashboard ─────────────────────────────────────────────────────────────
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard KPIs (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: period
+          schema:
+            type: string
+            enum: [today, week, month]
+            default: today
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/appointments-by-day:
+    get:
+      operationId: getAppointmentsByDay
+      tags: [dashboard]
+      summary: Appointment count per day for the last 30 days (admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DayCount"
+
+  /dashboard/top-services:
+    get:
+      operationId: getTopServices
+      tags: [dashboard]
+      summary: Most booked services this month (admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ServiceCount"
+
+  /dashboard/professional-stats:
+    get:
+      operationId: getProfessionalStats
+      tags: [dashboard]
+      summary: Appointments and revenue per professional (admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: period
+          schema:
+            type: string
+            enum: [week, month]
+            default: month
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProfessionalStat"
+
+# ─── Components ──────────────────────────────────────────────────────────────
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
     HealthStatus:
       type: object
@@ -34,3 +1032,737 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    # ── Auth ──
+
+    RegisterInput:
+      type: object
+      required: [name, email, password, phone]
+      properties:
+        name:
+          type: string
+          minLength: 2
+        email:
+          type: string
+          
+        password:
+          type: string
+          minLength: 6
+        phone:
+          type: string
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          
+        password:
+          type: string
+
+    RefreshInput:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+
+    AuthResponse:
+      type: object
+      required: [accessToken, refreshToken, user]
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+
+    User:
+      type: object
+      required: [id, name, email, phone, role, active, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [admin, professional, client]
+        active:
+          type: boolean
+        avatarUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    # ── Professionals ──
+
+    Professional:
+      type: object
+      required: [id, userId, name, specialty, bio, active]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        specialty:
+          type: string
+          enum: [barber, manicurist, both]
+        bio:
+          type: ["string", "null"]
+        avatarUrl:
+          type: ["string", "null"]
+        active:
+          type: boolean
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/Service"
+
+    ProfessionalInput:
+      type: object
+      required: [name, email, password, phone, specialty]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          
+        password:
+          type: string
+          minLength: 6
+        phone:
+          type: string
+        specialty:
+          type: string
+          enum: [barber, manicurist, both]
+        bio:
+          type: string
+        avatarUrl:
+          type: string
+        serviceIds:
+          type: array
+          items:
+            type: string
+
+    ProfessionalUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        specialty:
+          type: string
+          enum: [barber, manicurist, both]
+        bio:
+          type: string
+        avatarUrl:
+          type: string
+        active:
+          type: boolean
+        serviceIds:
+          type: array
+          items:
+            type: string
+
+    ScheduleSlot:
+      type: object
+      required: [id, professionalId, dayOfWeek, startTime, endTime, active]
+      properties:
+        id:
+          type: string
+        professionalId:
+          type: string
+        dayOfWeek:
+          type: number
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          description: "HH:MM"
+        endTime:
+          type: string
+          description: "HH:MM"
+        breakStart:
+          type: ["string", "null"]
+          description: "HH:MM"
+        breakEnd:
+          type: ["string", "null"]
+          description: "HH:MM"
+        active:
+          type: boolean
+
+    ScheduleUpdate:
+      type: object
+      required: [slots]
+      properties:
+        slots:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScheduleSlotInput"
+
+    ScheduleSlotInput:
+      type: object
+      required: [dayOfWeek, startTime, endTime, active]
+      properties:
+        dayOfWeek:
+          type: number
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+        endTime:
+          type: string
+        breakStart:
+          type: string
+        breakEnd:
+          type: string
+        active:
+          type: boolean
+
+    # ── Services ──
+
+    Service:
+      type: object
+      required: [id, name, category, price, durationMinutes, active]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+          enum: [hair, beard, manicure, pedicure, combo]
+        description:
+          type: ["string", "null"]
+        price:
+          type: number
+        durationMinutes:
+          type: number
+        active:
+          type: boolean
+
+    ServiceInput:
+      type: object
+      required: [name, category, price, durationMinutes]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        category:
+          type: string
+          enum: [hair, beard, manicure, pedicure, combo]
+        description:
+          type: string
+        price:
+          type: number
+          minimum: 0
+        durationMinutes:
+          type: number
+          minimum: 1
+
+    ServiceUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+          enum: [hair, beard, manicure, pedicure, combo]
+        description:
+          type: string
+        price:
+          type: number
+          minimum: 0
+        durationMinutes:
+          type: number
+          minimum: 1
+        active:
+          type: boolean
+
+    # ── Clients ──
+
+    Client:
+      type: object
+      required: [id, userId, name, email, phone, totalVisits, createdAt]
+      properties:
+        id:
+          type: string
+        userId:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        avatarUrl:
+          type: ["string", "null"]
+        birthDate:
+          type: ["string", "null"]
+          format: date
+        notes:
+          type: ["string", "null"]
+        totalVisits:
+          type: number
+        lastVisitAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    ClientListResponse:
+      type: object
+      required: [data, total, page, limit]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Client"
+        total:
+          type: number
+        page:
+          type: number
+        limit:
+          type: number
+
+    ClientInput:
+      type: object
+      required: [name, email, phone, password]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          
+        password:
+          type: string
+          minLength: 6
+        phone:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        notes:
+          type: string
+
+    ClientUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        avatarUrl:
+          type: string
+
+    # ── Appointments ──
+
+    Appointment:
+      type: object
+      required: [id, professionalId, status, scheduledAt, endsAt, totalPrice, services, createdAt]
+      properties:
+        id:
+          type: string
+        clientId:
+          type: ["string", "null"]
+        professionalId:
+          type: string
+        status:
+          type: string
+          enum: [pending, confirmed, in_progress, completed, cancelled, no_show]
+        scheduledAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        notes:
+          type: ["string", "null"]
+        cancellationReason:
+          type: ["string", "null"]
+        cancelledBy:
+          type: ["string", "null"]
+          enum: [client, professional, admin, "null"]
+        paymentMethod:
+          type: ["string", "null"]
+          enum: [pix, card, cash, "null"]
+        totalPrice:
+          type: number
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppointmentService"
+        client:
+          $ref: "#/components/schemas/Client"
+        professional:
+          $ref: "#/components/schemas/Professional"
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment"
+        createdAt:
+          type: string
+          format: date-time
+
+    AppointmentService:
+      type: object
+      required: [id, serviceId, serviceName, priceAtTime, durationMinutes]
+      properties:
+        id:
+          type: string
+        serviceId:
+          type: string
+        serviceName:
+          type: string
+        priceAtTime:
+          type: number
+        durationMinutes:
+          type: number
+
+    AppointmentInput:
+      type: object
+      required: [professionalId, scheduledAt, serviceIds, paymentMethod]
+      properties:
+        professionalId:
+          type: string
+        clientId:
+          type: string
+        scheduledAt:
+          type: string
+          format: date-time
+        serviceIds:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        notes:
+          type: string
+        paymentMethod:
+          type: string
+          enum: [pix, card, cash]
+
+    AppointmentStatusUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [pending, confirmed, in_progress, completed, no_show]
+        notes:
+          type: string
+
+    CancelAppointmentInput:
+      type: object
+      properties:
+        reason:
+          type: string
+
+    # ── Payments ──
+
+    Payment:
+      type: object
+      required: [id, appointmentId, method, amount, status, createdAt]
+      properties:
+        id:
+          type: string
+        appointmentId:
+          type: string
+        method:
+          type: string
+          enum: [pix, card, cash]
+        amount:
+          type: number
+        status:
+          type: string
+          enum: [pending, paid, refunded]
+        paidAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    PaymentInput:
+      type: object
+      required: [method, amount]
+      properties:
+        method:
+          type: string
+          enum: [pix, card, cash]
+        amount:
+          type: number
+          minimum: 0
+
+    # ── Inventory ──
+
+    Product:
+      type: object
+      required: [id, name, category, unit, stockQuantity, minStock, costPrice, active, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        sku:
+          type: ["string", "null"]
+        unit:
+          type: string
+        stockQuantity:
+          type: number
+        minStock:
+          type: number
+        costPrice:
+          type: number
+        salePrice:
+          type: ["number", "null"]
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    ProductInput:
+      type: object
+      required: [name, category, unit, minStock, costPrice]
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        sku:
+          type: string
+        unit:
+          type: string
+        minStock:
+          type: number
+          minimum: 0
+        costPrice:
+          type: number
+          minimum: 0
+        salePrice:
+          type: number
+
+    ProductUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        sku:
+          type: string
+        unit:
+          type: string
+        minStock:
+          type: number
+        costPrice:
+          type: number
+        salePrice:
+          type: number
+        active:
+          type: boolean
+
+    ProductMovement:
+      type: object
+      required: [id, productId, type, quantity, reason, createdAt]
+      properties:
+        id:
+          type: string
+        productId:
+          type: string
+        type:
+          type: string
+          enum: [in, out, adjustment]
+        quantity:
+          type: number
+        reason:
+          type: string
+        appointmentId:
+          type: ["string", "null"]
+        performedBy:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    ProductMovementInput:
+      type: object
+      required: [type, quantity, reason]
+      properties:
+        type:
+          type: string
+          enum: [in, out, adjustment]
+        quantity:
+          type: number
+          minimum: 0.01
+        reason:
+          type: string
+
+    # ── Availability ──
+
+    AvailabilityResponse:
+      type: object
+      required: [date, professionalId, slots, totalDurationMinutes]
+      properties:
+        date:
+          type: string
+          format: date
+        professionalId:
+          type: string
+        totalDurationMinutes:
+          type: number
+        slots:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeSlot"
+
+    TimeSlot:
+      type: object
+      required: [time, available]
+      properties:
+        time:
+          type: string
+          description: "HH:MM"
+        available:
+          type: boolean
+
+    # ── Settings ──
+
+    Settings:
+      type: object
+      required: [id, shopName, address, phone, email, slotIntervalMinutes, cancellationWindowHours]
+      properties:
+        id:
+          type: string
+        shopName:
+          type: string
+        address:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        logoUrl:
+          type: ["string", "null"]
+        slotIntervalMinutes:
+          type: number
+          default: 30
+        cancellationWindowHours:
+          type: number
+          default: 2
+        whatsappEnabled:
+          type: boolean
+        whatsappApiUrl:
+          type: ["string", "null"]
+        instagramUrl:
+          type: ["string", "null"]
+        facebookUrl:
+          type: ["string", "null"]
+
+    SettingsUpdate:
+      type: object
+      properties:
+        shopName:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        logoUrl:
+          type: string
+        slotIntervalMinutes:
+          type: number
+        cancellationWindowHours:
+          type: number
+        whatsappEnabled:
+          type: boolean
+        whatsappApiUrl:
+          type: string
+        instagramUrl:
+          type: string
+        facebookUrl:
+          type: string
+
+    # ── Dashboard ──
+
+    DashboardStats:
+      type: object
+      required: [totalAppointments, completedAppointments, cancelledAppointments, pendingAppointments, totalRevenue, newClients]
+      properties:
+        totalAppointments:
+          type: number
+        completedAppointments:
+          type: number
+        cancelledAppointments:
+          type: number
+        pendingAppointments:
+          type: number
+        totalRevenue:
+          type: number
+        newClients:
+          type: number
+        lowStockProducts:
+          type: number
+
+    DayCount:
+      type: object
+      required: [date, count]
+      properties:
+        date:
+          type: string
+          format: date
+        count:
+          type: number
+
+    ServiceCount:
+      type: object
+      required: [serviceId, serviceName, count]
+      properties:
+        serviceId:
+          type: string
+        serviceName:
+          type: string
+        count:
+          type: number
+
+    ProfessionalStat:
+      type: object
+      required: [professionalId, professionalName, appointmentsCount, revenue]
+      properties:
+        professionalId:
+          type: string
+        professionalName:
+          type: string
+        appointmentsCount:
+          type: number
+        revenue:
+          type: number

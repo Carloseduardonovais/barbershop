@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "BarberHub"
+description = "Sistema completo de gestão de barbearia com serviços de manicure. Inclui agendamento online para clientes, painel administrativo com dashboard, gestão de profissionais, serviços, estoque e notificações via WhatsApp."
+version = "1.0.0"
+id = "artifacts/barber-app"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 26158
+
+[services.development]
+run = "pnpm --filter @workspace/barber-app run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/barber-app", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/barber-app/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "26158"
+BASE_PATH = "/"

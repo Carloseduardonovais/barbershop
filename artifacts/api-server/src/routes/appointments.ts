@@ -1,0 +1,273 @@
+import { Router, type Request, type Response } from "express";
+import { db } from "@workspace/db";
+import {
+  appointmentsTable,
+  appointmentServicesTable,
+  servicesTable,
+  clientsTable,
+  professionalsTable,
+  usersTable,
+  paymentsTable,
+  professionalServicesTable,
+} from "@workspace/db";
+import { eq, and, sql, inArray } from "drizzle-orm";
+import { requireAuth, requireAdmin } from "../middlewares/auth";
+
+const router = Router();
+
+async function buildApptDto(appt: typeof appointmentsTable.$inferSelect) {
+  const services = await db
+    .select()
+    .from(appointmentServicesTable)
+    .where(eq(appointmentServicesTable.appointmentId, appt.id));
+
+  const payments = await db
+    .select()
+    .from(paymentsTable)
+    .where(eq(paymentsTable.appointmentId, appt.id));
+
+  const [prof] = await db.select().from(professionalsTable).where(eq(professionalsTable.id, appt.professionalId)).limit(1);
+  const [profUser] = prof ? await db.select().from(usersTable).where(eq(usersTable.id, prof.userId)).limit(1) : [undefined];
+
+  let client = null;
+  if (appt.clientId) {
+    const [c] = await db.select().from(clientsTable).where(eq(clientsTable.id, appt.clientId)).limit(1);
+    if (c) {
+      const [cUser] = await db.select().from(usersTable).where(eq(usersTable.id, c.userId)).limit(1);
+      client = { id: c.id, userId: c.userId, name: cUser?.name ?? "", email: cUser?.email ?? "", phone: cUser?.phone ?? "", avatarUrl: cUser?.avatarUrl ?? null, birthDate: c.birthDate ?? null, notes: c.notes ?? null, totalVisits: c.totalVisits, lastVisitAt: c.lastVisitAt ?? null, createdAt: c.createdAt };
+    }
+  }
+
+  return {
+    id: appt.id,
+    clientId: appt.clientId ?? null,
+    professionalId: appt.professionalId,
+    status: appt.status,
+    scheduledAt: appt.scheduledAt,
+    endsAt: appt.endsAt,
+    notes: appt.notes ?? null,
+    cancellationReason: appt.cancellationReason ?? null,
+    cancelledBy: appt.cancelledBy ?? null,
+    paymentMethod: appt.paymentMethod ?? null,
+    totalPrice: Number(appt.totalPrice),
+    services: services.map((s) => ({
+      id: s.id,
+      serviceId: s.serviceId,
+      serviceName: s.serviceName,
+      priceAtTime: Number(s.priceAtTime),
+      durationMinutes: s.durationMinutes,
+    })),
+    client,
+    professional: prof ? { id: prof.id, userId: prof.userId, name: profUser?.name ?? "", email: profUser?.email ?? "", phone: profUser?.phone ?? "", specialty: prof.specialty, bio: prof.bio ?? null, avatarUrl: prof.avatarUrl ?? null, active: prof.active, services: [] } : null,
+    payments: payments.map((p) => ({ id: p.id, appointmentId: p.appointmentId, method: p.method, amount: Number(p.amount), status: p.status, paidAt: p.paidAt ?? null, createdAt: p.createdAt })),
+    createdAt: appt.createdAt,
+  };
+}
+
+// GET /api/appointments
+router.get("/", requireAuth, async (req: Request, res: Response) => {
+  const { professionalId, clientId, date, status, from, to } = req.query;
+  const role = req.user!.role;
+
+  const conditions: any[] = [];
+
+  // Scope by role
+  if (role === "professional") {
+    const [prof] = await db.select().from(professionalsTable).where(eq(professionalsTable.userId, req.user!.id)).limit(1);
+    if (!prof) { res.json([]); return; }
+    conditions.push(eq(appointmentsTable.professionalId, prof.id));
+  } else if (role === "client") {
+    const [client] = await db.select().from(clientsTable).where(eq(clientsTable.userId, req.user!.id)).limit(1);
+    if (!client) { res.json([]); return; }
+    conditions.push(eq(appointmentsTable.clientId, client.id));
+  }
+
+  if (professionalId && role === "admin") conditions.push(eq(appointmentsTable.professionalId, professionalId as string));
+  if (clientId && role === "admin") conditions.push(eq(appointmentsTable.clientId, clientId as string));
+  if (status) conditions.push(eq(appointmentsTable.status, status as any));
+  if (date) {
+    const d = date as string;
+    conditions.push(sql`date(${appointmentsTable.scheduledAt}) = ${d}`);
+  }
+  if (from) conditions.push(sql`${appointmentsTable.scheduledAt} >= ${new Date(from as string)}`);
+  if (to) conditions.push(sql`${appointmentsTable.scheduledAt} <= ${new Date(to as string)}`);
+
+  const appts = conditions.length > 0
+    ? await db.select().from(appointmentsTable).where(and(...conditions) as any).orderBy(appointmentsTable.scheduledAt)
+    : await db.select().from(appointmentsTable).orderBy(appointmentsTable.scheduledAt);
+
+  const dtos = await Promise.all(appts.map(buildApptDto));
+  res.json(dtos);
+});
+
+// POST /api/appointments
+router.post("/", requireAuth, async (req: Request, res: Response) => {
+  const { professionalId, clientId, scheduledAt, serviceIds, notes, paymentMethod } = req.body;
+
+  if (!professionalId || !scheduledAt || !serviceIds?.length || !paymentMethod) {
+    res.status(400).json({ error: "Missing required fields" });
+    return;
+  }
+
+  // Resolve clientId
+  let resolvedClientId = clientId;
+  if (!resolvedClientId && req.user!.role === "client") {
+    const [client] = await db.select().from(clientsTable).where(eq(clientsTable.userId, req.user!.id)).limit(1);
+    if (client) resolvedClientId = client.id;
+  }
+
+  // Get services and compute totals
+  const services = await db.select().from(servicesTable).where(inArray(servicesTable.id, serviceIds));
+  if (services.length !== serviceIds.length) { res.status(400).json({ error: "Invalid service IDs" }); return; }
+
+  const profServices = await db.select().from(professionalServicesTable).where(eq(professionalServicesTable.professionalId, professionalId));
+
+  let totalDuration = 0;
+  let totalPrice = 0;
+  const apptServices = services.map((svc) => {
+    const override = profServices.find((ps) => ps.serviceId === svc.id);
+    const duration = override?.durationOverride ?? svc.durationMinutes;
+    const price = override?.priceOverride ? Number(override.priceOverride) : Number(svc.price);
+    totalDuration += duration;
+    totalPrice += price;
+    return { serviceId: svc.id, serviceName: svc.name, priceAtTime: String(price), durationMinutes: duration };
+  });
+
+  const startTime = new Date(scheduledAt);
+  const endTime = new Date(startTime.getTime() + totalDuration * 60 * 1000);
+
+  // Check for scheduling conflicts
+  const conflicts = await db
+    .select()
+    .from(appointmentsTable)
+    .where(
+      and(
+        eq(appointmentsTable.professionalId, professionalId),
+        sql`${appointmentsTable.status} NOT IN ('cancelled', 'no_show')`,
+        sql`${appointmentsTable.scheduledAt} < ${endTime}`,
+        sql`${appointmentsTable.endsAt} > ${startTime}`,
+      ) as any,
+    );
+
+  if (conflicts.length > 0) {
+    res.status(409).json({ error: "Scheduling conflict — slot is not available" });
+    return;
+  }
+
+  const [appt] = await db.insert(appointmentsTable).values({
+    clientId: resolvedClientId ?? null,
+    professionalId,
+    status: "pending",
+    scheduledAt: startTime,
+    endsAt: endTime,
+    notes,
+    paymentMethod: paymentMethod as any,
+    totalPrice: String(totalPrice),
+    createdByRole: req.user!.role,
+  }).returning();
+
+  if (!appt) { res.status(500).json({ error: "Failed to create appointment" }); return; }
+
+  await db.insert(appointmentServicesTable).values(
+    apptServices.map((s) => ({ appointmentId: appt.id, ...s })),
+  );
+
+  res.status(201).json(await buildApptDto(appt));
+});
+
+// GET /api/appointments/:id
+router.get("/:id", requireAuth, async (req: Request, res: Response) => {
+  const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, String(req.params['id']))).limit(1);
+  if (!appt) { res.status(404).json({ error: "Not found" }); return; }
+  res.json(await buildApptDto(appt));
+});
+
+// PATCH /api/appointments/:id
+router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
+  const { status, notes } = req.body;
+  const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, String(req.params['id']))).limit(1);
+  if (!appt) { res.status(404).json({ error: "Not found" }); return; }
+
+  const ALLOWED_STATUSES = ["pending", "confirmed", "in_progress", "completed", "no_show"];
+  if (status && !ALLOWED_STATUSES.includes(status)) {
+    res.status(400).json({ error: "Invalid status" }); return;
+  }
+
+  await db.update(appointmentsTable).set({
+    ...(status && { status }),
+    ...(notes !== undefined && { notes }),
+    updatedAt: new Date(),
+  }).where(eq(appointmentsTable.id, appt.id));
+
+  // Update client visit count on completion
+  if (status === "completed" && appt.clientId) {
+    await db.update(clientsTable).set({
+      totalVisits: sql`${clientsTable.totalVisits} + 1`,
+      lastVisitAt: new Date(),
+      updatedAt: new Date(),
+    }).where(eq(clientsTable.id, appt.clientId));
+  }
+
+  const [updated] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, appt.id)).limit(1);
+  res.json(await buildApptDto(updated!));
+});
+
+// DELETE /api/appointments/:id (cancel)
+router.delete("/:id", requireAuth, async (req: Request, res: Response) => {
+  const { reason } = req.body ?? {};
+  const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, String(req.params['id']))).limit(1);
+  if (!appt) { res.status(404).json({ error: "Not found" }); return; }
+
+  const role = req.user!.role;
+
+  // Enforce 2h cancellation window for clients
+  if (role === "client") {
+    const now = new Date();
+    const hoursDiff = (appt.scheduledAt.getTime() - now.getTime()) / (1000 * 60 * 60);
+    if (hoursDiff < 2) {
+      res.status(403).json({ error: "Cancellation window has passed (minimum 2 hours before appointment)" });
+      return;
+    }
+  }
+
+  const cancelledBy = role === "admin" ? "admin" : role === "professional" ? "professional" : "client";
+
+  await db.update(appointmentsTable).set({
+    status: "cancelled",
+    cancellationReason: reason ?? null,
+    cancelledBy: cancelledBy as any,
+    updatedAt: new Date(),
+  }).where(eq(appointmentsTable.id, appt.id));
+
+  const [updated] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, appt.id)).limit(1);
+  res.json(await buildApptDto(updated!));
+});
+
+// POST /api/appointments/:id/payment
+router.post("/:id/payment", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  const { method, amount } = req.body;
+  if (!method || amount === undefined) { res.status(400).json({ error: "method and amount required" }); return; }
+
+  const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, String(req.params['id']))).limit(1);
+  if (!appt) { res.status(404).json({ error: "Not found" }); return; }
+
+  const [payment] = await db.insert(paymentsTable).values({
+    appointmentId: appt.id,
+    method,
+    amount: String(amount),
+    status: "paid",
+    paidAt: new Date(),
+  }).returning();
+
+  res.status(201).json({
+    id: payment!.id,
+    appointmentId: payment!.appointmentId,
+    method: payment!.method,
+    amount: Number(payment!.amount),
+    status: payment!.status,
+    paidAt: payment!.paidAt ?? null,
+    createdAt: payment!.createdAt,
+  });
+});
+
+export default router;
