@@ -23,7 +23,7 @@ function productDto(p: typeof productsTable.$inferSelect) {
 }
 
 // GET /api/inventory
-router.get("/", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+router.get("/", async (req: Request, res: Response) => {
   const { lowStock } = req.query;
   const products = lowStock === "true"
     ? await db.select().from(productsTable).where(
