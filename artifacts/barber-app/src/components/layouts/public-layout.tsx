@@ -21,9 +21,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container flex h-16 items-center justify-between mx-auto px-4">
           <Link href="/" className="flex items-center gap-2 text-primary group">
-            <div className="bg-primary text-primary-foreground p-1.5 rounded-sm transition-transform group-hover:rotate-12">
-              <Scissors className="h-5 w-5" />
-            </div>
+            <img src="/logo.jpg" alt="Logo" className="h-10 w-10 rounded-sm object-cover" />
             <span className="font-serif text-xl font-bold text-foreground">BarberHub</span>
           </Link>
 
