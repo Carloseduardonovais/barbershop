@@ -1,0 +1,115 @@
+Excelente evolução.
+
+Aprovo esta versão da Landing Page.
+
+Antes de iniciar as próximas funcionalidades, quero alguns refinamentos para deixar o sistema com aparência de produto comercial.
+
+## Landing Page
+
+Quero manter apenas estas seções:
+
+1. Hero
+2. Serviços
+3. Galeria
+4. Produtos
+5. Doces e Alimentos Típicos
+6. Horário de Funcionamento
+7. CTA Final
+
+Não adicionar outras seções sem aprovação.
+
+---
+
+## Hero
+
+Quero um Hero mais impactante.
+
+Adicionar uma imagem de fundo relacionada à barbearia com overlay escuro.
+
+O logo deve permanecer em destaque.
+
+O botão "Agendar Agora" deve ser o principal elemento da tela.
+
+---
+
+## Galeria
+
+Não utilizar imagens de exemplo.
+
+Criar uma estrutura preparada para que o administrador faça upload das fotos pelo painel administrativo.
+
+Enquanto não existirem fotos cadastradas, exibir imagens temporárias claramente identificadas como placeholders.
+
+---
+
+## Produtos
+
+Não deixar categorias fixas no código.
+
+Todas as categorias deverão ser cadastradas pelo administrador.
+
+Exemplo:
+
+- Produtos para Barba
+- Produtos para Cabelo
+- Produtos Venezuelanos
+- Produtos Colombianos
+
+No futuro outras categorias poderão ser adicionadas sem alterar o código.
+
+---
+
+## Doces e Alimentos
+
+Também deverão ser cadastrados pelo administrador.
+
+Não deixar itens fixos.
+
+Cada produto deverá possuir:
+
+- Nome
+- Foto
+- Descrição
+- Preço
+- Disponibilidade
+- Categoria
+
+---
+
+## Horário de Funcionamento
+
+Essas informações deverão vir do banco de dados.
+
+O administrador poderá alterar:
+
+- Dias de funcionamento
+- Horários
+- Telefone
+- WhatsApp
+- Instagram
+- Facebook
+- Endereço
+
+Sem necessidade de alterar código.
+
+---
+
+## Performance
+
+Evitar qualquer consulta desnecessária.
+
+A Landing Page deve carregar rapidamente.
+
+Implementar lazy loading para imagens.
+
+---
+
+## Objetivo
+
+Quero que toda a Landing Page seja totalmente dinâmica.
+
+Nenhum conteúdo institucional deverá ficar fixo no código.
+
+Tudo deverá ser gerenciado pelo painel administrativo.
+
+Após concluir essa etapa, podemos seguir para o desenvolvimento das próximas funcionalidades.

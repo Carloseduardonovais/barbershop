@@ -7,3 +7,4 @@ export * from "./payments";
 export * from "./inventory";
 export * from "./notifications";
 export * from "./settings";
+export * from "./gallery";

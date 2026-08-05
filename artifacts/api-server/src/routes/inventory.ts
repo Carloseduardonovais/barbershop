@@ -10,7 +10,9 @@ function productDto(p: typeof productsTable.$inferSelect) {
   return {
     id: p.id,
     name: p.name,
+    description: p.description ?? null,
     category: p.category,
+    imageUrl: p.imageUrl ?? null,
     sku: p.sku ?? null,
     unit: p.unit,
     stockQuantity: Number(p.stockQuantity),
@@ -35,13 +37,13 @@ router.get("/", async (req: Request, res: Response) => {
 
 // POST /api/inventory
 router.post("/", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { name, category, sku, unit, minStock, costPrice, salePrice } = req.body;
+  const { name, description, category, imageUrl, sku, unit, minStock, costPrice, salePrice } = req.body;
   if (!name || !category || !unit || minStock === undefined || costPrice === undefined) {
     res.status(400).json({ error: "Missing required fields" });
     return;
   }
   const [p] = await db.insert(productsTable).values({
-    name, category, sku, unit,
+    name, description: description ?? null, category, imageUrl: imageUrl ?? null, sku, unit,
     minStock: String(minStock),
     costPrice: String(costPrice),
     salePrice: salePrice !== undefined ? String(salePrice) : null,
@@ -58,10 +60,12 @@ router.get("/:id", requireAuth, requireAdmin, async (req: Request, res: Response
 
 // PUT /api/inventory/:id
 router.put("/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { name, category, sku, unit, minStock, costPrice, salePrice, active } = req.body;
+  const { name, description, category, imageUrl, sku, unit, minStock, costPrice, salePrice, active } = req.body;
   await db.update(productsTable).set({
     ...(name !== undefined && { name }),
+    ...(description !== undefined && { description }),
     ...(category !== undefined && { category }),
+    ...(imageUrl !== undefined && { imageUrl }),
     ...(sku !== undefined && { sku }),
     ...(unit !== undefined && { unit }),
     ...(minStock !== undefined && { minStock: String(minStock) }),

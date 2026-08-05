@@ -7,7 +7,9 @@ import { appointmentsTable } from "./appointments";
 export const productsTable = pgTable("products", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   name: text("name").notNull(),
+  description: text("description"),
   category: text("category").notNull(),
+  imageUrl: text("image_url"),
   sku: text("sku").unique(),
   unit: text("unit").notNull().default("unidade"),
   stockQuantity: numeric("stock_quantity", { precision: 10, scale: 3 }).notNull().default("0"),

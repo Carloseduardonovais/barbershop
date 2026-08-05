@@ -4,7 +4,7 @@ import { z } from "zod/v4";
 
 export const settingsTable = pgTable("settings", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
-  shopName: text("shop_name").notNull().default("BarberHub"),
+  shopName: text("shop_name").notNull().default("Mk Barbershop Unissex"),
   address: text("address"),
   phone: text("phone"),
   email: text("email"),
@@ -13,8 +13,13 @@ export const settingsTable = pgTable("settings", {
   cancellationWindowHours: integer("cancellation_window_hours").notNull().default(2),
   whatsappEnabled: boolean("whatsapp_enabled").notNull().default(false),
   whatsappApiUrl: text("whatsapp_api_url"),
+  whatsappNumber: text("whatsapp_number"),
   instagramUrl: text("instagram_url"),
   facebookUrl: text("facebook_url"),
+  // Business hours
+  openTime: text("open_time").default("09:00"),
+  closeTime: text("close_time").default("20:00"),
+  businessDays: text("business_days").default("seg,ter,qua,qui,sex,sab"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 

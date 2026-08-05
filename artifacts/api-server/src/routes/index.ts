@@ -9,6 +9,7 @@ import availability from "./availability";
 import inventory from "./inventory";
 import settings from "./settings";
 import dashboard from "./dashboard";
+import gallery from "./gallery";
 
 const router = Router();
 
@@ -22,5 +23,6 @@ router.use("/availability", availability);
 router.use("/inventory", inventory);
 router.use("/settings", settings);
 router.use("/dashboard", dashboard);
+router.use("/gallery", gallery);
 
 export default router;

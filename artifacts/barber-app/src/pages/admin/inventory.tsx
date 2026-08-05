@@ -30,6 +30,8 @@ export default function AdminInventory() {
   const [formData, setFormData] = useState({
     name: '',
     category: '',
+    description: '',
+    imageUrl: '',
     sku: '',
     unit: 'un',
     minStock: '5',
@@ -51,6 +53,8 @@ export default function AdminInventory() {
       setFormData({
         name: product.name,
         category: product.category,
+        description: (product as any).description || '',
+        imageUrl: (product as any).imageUrl || '',
         sku: product.sku || '',
         unit: product.unit,
         minStock: product.minStock.toString(),
@@ -62,6 +66,8 @@ export default function AdminInventory() {
       setFormData({
         name: '',
         category: '',
+        description: '',
+        imageUrl: '',
         sku: '',
         unit: 'un',
         minStock: '5',
@@ -89,12 +95,14 @@ export default function AdminInventory() {
       const payload = {
         name: formData.name,
         category: formData.category,
+        description: formData.description,
+        imageUrl: formData.imageUrl,
         sku: formData.sku,
         unit: formData.unit,
         minStock: parseInt(formData.minStock),
         costPrice: parseFloat(formData.costPrice),
         salePrice: formData.salePrice ? parseFloat(formData.salePrice) : undefined
-      };
+      } as any;
 
       if (editingProduct) {
         await updateProduct.mutateAsync({ id: editingProduct.id, data: payload });
@@ -179,8 +187,15 @@ export default function AdminInventory() {
                   return (
                     <tr key={product.id} className="border-b border-border last:border-0 hover:bg-muted/20 transition-colors">
                       <td className="px-6 py-4">
-                        <div className="font-bold">{product.name}</div>
-                        <div className="text-xs text-muted-foreground font-mono">{product.sku || 'Sem SKU'}</div>
+                        <div className="font-bold flex items-center gap-2">
+                          {(product as any).imageUrl && (
+                            <img src={(product as any).imageUrl} alt={product.name} className="h-8 w-8 rounded object-cover" />
+                          )}
+                          <div>
+                            {product.name}
+                            <div className="text-xs text-muted-foreground font-mono">{product.sku || 'Sem SKU'}</div>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-6 py-4">
                         <Badge variant="outline">{product.category}</Badge>
@@ -227,7 +242,7 @@ export default function AdminInventory() {
 
       {/* Product Form Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingProduct ? 'Editar Produto' : 'Novo Produto'}</DialogTitle>
           </DialogHeader>
@@ -246,6 +261,16 @@ export default function AdminInventory() {
                 <Label htmlFor="sku">SKU (Código)</Label>
                 <Input id="sku" value={formData.sku} onChange={e => setFormData({...formData, sku: e.target.value})} />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="description">Descrição</Label>
+              <Input id="description" placeholder="Breve descrição do produto..." value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="imageUrl">URL da Imagem</Label>
+              <Input id="imageUrl" placeholder="https://..." value={formData.imageUrl} onChange={e => setFormData({...formData, imageUrl: e.target.value})} />
             </div>
 
             <div className="grid grid-cols-2 gap-4">

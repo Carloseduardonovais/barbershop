@@ -25,7 +25,11 @@ export default function AdminSettings() {
     cancellationWindowHours: '24',
     whatsappEnabled: false,
     instagramUrl: '',
-    facebookUrl: ''
+    facebookUrl: '',
+    openTime: '09:00',
+    closeTime: '20:00',
+    businessDays: ['seg', 'ter', 'qua', 'qui', 'sex', 'sab'],
+    whatsappNumber: ''
   });
 
   // Sync state when data loads
@@ -40,7 +44,11 @@ export default function AdminSettings() {
         cancellationWindowHours: settings.cancellationWindowHours.toString(),
         whatsappEnabled: settings.whatsappEnabled || false,
         instagramUrl: settings.instagramUrl || '',
-        facebookUrl: settings.facebookUrl || ''
+        facebookUrl: settings.facebookUrl || '',
+        openTime: (settings as any).openTime || '09:00',
+        closeTime: (settings as any).closeTime || '20:00',
+        businessDays: (settings as any).businessDays ? (settings as any).businessDays.split(',') : ['seg', 'ter', 'qua', 'qui', 'sex', 'sab'],
+        whatsappNumber: (settings as any).whatsappNumber || ''
       });
     }
   }, [settings]);
@@ -53,7 +61,11 @@ export default function AdminSettings() {
           ...formData,
           slotIntervalMinutes: parseInt(formData.slotIntervalMinutes),
           cancellationWindowHours: parseInt(formData.cancellationWindowHours),
-        }
+          openTime: formData.openTime,
+          closeTime: formData.closeTime,
+          businessDays: formData.businessDays.join(','),
+          whatsappNumber: formData.whatsappNumber
+        } as any
       });
       toast({ title: 'Configurações salvas com sucesso' });
       queryClient.invalidateQueries({ queryKey: getGetSettingsQueryKey() });
@@ -101,6 +113,58 @@ export default function AdminSettings() {
             <div className="space-y-2">
               <Label htmlFor="email">Email de Contato</Label>
               <Input id="email" type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Horário de Funcionamento */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Clock className="h-5 w-5 text-primary" /> Horário de Funcionamento</CardTitle>
+            <CardDescription>Defina os horários e dias da semana em que a barbearia funciona</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="openTime">Horário de Abertura</Label>
+                <Input id="openTime" type="time" value={formData.openTime} onChange={e => setFormData({...formData, openTime: e.target.value})} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="closeTime">Horário de Fechamento</Label>
+                <Input id="closeTime" type="time" value={formData.closeTime} onChange={e => setFormData({...formData, closeTime: e.target.value})} required />
+              </div>
+            </div>
+            
+            <div className="space-y-3 pt-2">
+              <Label>Dias de Funcionamento</Label>
+              <div className="flex flex-wrap gap-4">
+                {[
+                  { id: 'seg', label: 'Segunda' },
+                  { id: 'ter', label: 'Terça' },
+                  { id: 'qua', label: 'Quarta' },
+                  { id: 'qui', label: 'Quinta' },
+                  { id: 'sex', label: 'Sexta' },
+                  { id: 'sab', label: 'Sábado' },
+                  { id: 'dom', label: 'Domingo' }
+                ].map(day => (
+                  <div key={day.id} className="flex items-center space-x-2">
+                    <input
+                      type="checkbox"
+                      id={`day-${day.id}`}
+                      className="h-4 w-4 rounded border-border text-primary focus:ring-primary bg-background"
+                      checked={formData.businessDays.includes(day.id)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setFormData(prev => ({ ...prev, businessDays: [...prev.businessDays, day.id] }));
+                        } else {
+                          setFormData(prev => ({ ...prev, businessDays: prev.businessDays.filter(d => d !== day.id) }));
+                        }
+                      }}
+                    />
+                    <Label htmlFor={`day-${day.id}`} className="font-normal cursor-pointer">{day.label}</Label>
+                  </div>
+                ))}
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -158,6 +222,11 @@ export default function AdminSettings() {
                 checked={formData.whatsappEnabled}
                 onCheckedChange={v => setFormData({...formData, whatsappEnabled: v})}
               />
+            </div>
+
+            <div className="space-y-2 mt-4">
+              <Label htmlFor="whatsappNumber">Número do WhatsApp (ex: 5511999999999)</Label>
+              <Input id="whatsappNumber" placeholder="5511999999999" value={formData.whatsappNumber} onChange={e => setFormData({...formData, whatsappNumber: e.target.value})} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
