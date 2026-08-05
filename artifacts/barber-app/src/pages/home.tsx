@@ -19,28 +19,38 @@ export default function HomePage() {
         <div className="absolute inset-0 bg-background/90 z-10" />
         
         {/* Background Image (using a subtle gradient mesh as fallback if real img isn't available) */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/20 via-background to-background z-0" />
+        <div className="absolute inset-0 z-0">
+          <img src="/hero-bg.jpg" alt="BarberHub Premium" className="w-full h-full object-cover opacity-40 mix-blend-overlay" />
+          <div className="absolute inset-0 bg-gradient-to-r from-background via-background/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
+        </div>
         
-        <div className="container relative z-20 px-4 mx-auto text-center flex flex-col items-center">
+        <div className="container relative z-20 px-4 mx-auto text-left flex flex-col items-start max-w-7xl">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
+            className="max-w-3xl"
           >
-            <Scissors className="h-16 w-16 text-primary mx-auto mb-6" />
-            <h1 className="font-serif text-5xl md:text-7xl font-bold mb-6 text-foreground tracking-tight">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="bg-primary text-primary-foreground p-2 rounded-sm">
+                <Scissors className="h-6 w-6" />
+              </div>
+              <span className="text-primary font-bold tracking-widest uppercase text-sm">Tradição & Excelência</span>
+            </div>
+            <h1 className="font-serif text-5xl md:text-7xl lg:text-8xl font-bold mb-6 text-foreground tracking-tighter leading-tight">
               O corte perfeito <br className="hidden md:block" />
-              <span className="text-primary italic">não é por acaso.</span>
+              <span className="text-primary italic font-light">não é por acaso.</span>
             </h1>
-            <p className="text-lg md:text-xl text-muted-foreground mb-10 max-w-2xl mx-auto font-light">
+            <p className="text-lg md:text-xl text-muted-foreground mb-10 max-w-2xl font-light leading-relaxed">
               Uma barbearia e espaço de cuidados pessoais para quem valoriza a excelência. 
               Tradição, técnica e um ambiente pensado para o seu bem-estar.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button asChild size="lg" className="h-14 px-8 text-lg font-bold shadow-lg shadow-primary/20">
+            <div className="flex flex-col sm:flex-row gap-4">
+              <Button asChild size="lg" className="h-14 px-8 text-lg font-bold shadow-lg shadow-primary/20 transition-all hover:scale-105">
                 <Link href="/booking">Agende seu horário</Link>
               </Button>
-              <Button asChild variant="outline" size="lg" className="h-14 px-8 text-lg border-2">
+              <Button asChild variant="outline" size="lg" className="h-14 px-8 text-lg border-2 hover:bg-muted">
                 <Link href="#services">Ver serviços</Link>
               </Button>
             </div>
@@ -145,14 +155,16 @@ export default function HomePage() {
       </section>
 
       {/* CTA Section */}
-      <section className="py-24 bg-primary text-primary-foreground relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10"></div>
+      <section className="py-24 bg-card border-y border-border relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-destructive/5 rounded-full blur-3xl" />
+        
         <div className="container mx-auto px-4 text-center relative z-10">
           <h2 className="font-serif text-4xl md:text-5xl font-bold mb-6">Pronto para a sua melhor versão?</h2>
-          <p className="text-lg md:text-xl mb-10 max-w-2xl mx-auto opacity-90">
+          <p className="text-lg md:text-xl text-muted-foreground mb-10 max-w-2xl mx-auto font-light">
             Junte-se a centenas de clientes satisfeitos e descubra o que é um verdadeiro serviço de excelência.
           </p>
-          <Button asChild size="lg" variant="secondary" className="h-14 px-10 text-lg font-bold">
+          <Button asChild size="lg" className="h-14 px-10 text-lg font-bold shadow-lg shadow-primary/20 transition-all hover:scale-105">
             <Link href="/booking">Agendar Agora</Link>
           </Button>
         </div>

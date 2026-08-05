@@ -1,14 +1,21 @@
+import { Link } from 'wouter';
+import { Scissors } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
 export default function NotFound() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
-      <h1 className="text-6xl font-serif font-bold text-primary mb-4">404</h1>
-      <h2 className="text-2xl font-bold mb-4">Página não encontrada</h2>
-      <p className="text-muted-foreground mb-8 max-w-md mx-auto">
+    <div className="flex flex-col items-center justify-center min-h-[70vh] text-center px-4">
+      <div className="bg-muted p-4 rounded-full mb-6">
+        <Scissors className="h-12 w-12 text-primary" />
+      </div>
+      <h1 className="text-7xl font-serif font-bold text-foreground mb-4">404</h1>
+      <h2 className="text-2xl font-bold mb-4 text-muted-foreground">Corte errado! Página não encontrada</h2>
+      <p className="text-muted-foreground mb-8 max-w-md mx-auto font-light">
         A página que você está procurando pode ter sido removida, teve seu nome mudado ou está temporariamente indisponível.
       </p>
-      <a href="/" className="inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-8 py-2">
-        Voltar para o início
-      </a>
+      <Button asChild size="lg" className="px-8 font-bold">
+        <Link href="/">Voltar para o início</Link>
+      </Button>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Scissors, User, Calendar as CalendarIcon, CheckCircle2, ChevronLeft } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
@@ -35,6 +36,9 @@ export default function BookingPage() {
   const [selectedTime, setSelectedTime] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
   const [paymentMethod, setPaymentMethod] = useState<'pix' | 'card' | 'cash'>('pix');
+  const [guestName, setGuestName] = useState<string>('');
+  const [guestEmail, setGuestEmail] = useState<string>('');
+  const [guestPhone, setGuestPhone] = useState<string>('');
 
   // Custom fetch for availability since it requires specific params
   const availabilityQuery = useQuery({
@@ -59,9 +63,8 @@ export default function BookingPage() {
   const totalDuration = selectedServicesDetails.reduce((sum, s) => sum + s.durationMinutes, 0);
 
   const handleConfirm = async () => {
-    if (!isAuthenticated) {
-      toast({ title: 'Login necessário', description: 'Você precisa estar logado para agendar.' });
-      setLocation('/login?redirect=/booking');
+    if (!isAuthenticated && (!guestName || !guestPhone)) {
+      toast({ title: 'Campos obrigatórios', description: 'Preencha seu nome e telefone para continuar.', variant: 'destructive' });
       return;
     }
 
@@ -71,18 +74,24 @@ export default function BookingPage() {
       const scheduledAt = new Date(selectedDate);
       scheduledAt.setHours(parseInt(hours), parseInt(minutes), 0, 0);
 
+      const finalNotes = isAuthenticated ? notes : `[GUEST BOOKING]\nNome: ${guestName}\nEmail: ${guestEmail}\nTelefone: ${guestPhone}\n\n${notes}`;
+
       await createAppointment.mutateAsync({
         data: {
           professionalId: selectedProfessional,
           scheduledAt: scheduledAt.toISOString(),
           serviceIds: selectedServices,
-          notes,
+          notes: finalNotes,
           paymentMethod,
         }
       });
       
       toast({ title: 'Agendamento confirmado!', description: 'Você receberá os detalhes em breve.' });
-      setLocation('/my-appointments');
+      if (isAuthenticated) {
+        setLocation('/my-appointments');
+      } else {
+        setLocation('/');
+      }
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -354,9 +363,22 @@ export default function BookingPage() {
                 </RadioGroup>
 
                 {!isAuthenticated && (
-                  <div className="mt-8 bg-primary/10 border border-primary/20 p-4 rounded-lg text-sm">
-                    <p className="font-bold text-primary mb-1">Atenção</p>
-                    <p>Você será redirecionado para fazer login ou criar uma conta antes de finalizar o agendamento.</p>
+                  <div className="mt-8 bg-muted/30 border p-4 rounded-lg space-y-4">
+                    <p className="font-bold text-sm uppercase tracking-wider text-muted-foreground mb-2">Seus Dados</p>
+                    <div className="space-y-3">
+                      <div>
+                        <Label htmlFor="guestName">Nome Completo</Label>
+                        <Input id="guestName" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Como gostaria de ser chamado?" />
+                      </div>
+                      <div>
+                        <Label htmlFor="guestPhone">Telefone / WhatsApp</Label>
+                        <Input id="guestPhone" value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} placeholder="(11) 99999-9999" />
+                      </div>
+                      <div>
+                        <Label htmlFor="guestEmail">E-mail (Opcional)</Label>
+                        <Input id="guestEmail" type="email" value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} placeholder="seu@email.com" />
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -381,7 +403,7 @@ export default function BookingPage() {
           ) : (
             <Button onClick={handleConfirm} disabled={createAppointment.isPending} className="font-bold">
               {createAppointment.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isAuthenticated ? 'Confirmar Agendamento' : 'Fazer Login e Confirmar'}
+              {isAuthenticated ? 'Confirmar Agendamento' : 'Confirmar Reserva (Guest)'}
             </Button>
           )}
         </div>

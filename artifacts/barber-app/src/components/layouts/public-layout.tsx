@@ -3,6 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
 import { Scissors, LogIn, Calendar, LogOut, Menu, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ThemeToggle } from '@/components/theme-toggle';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -79,7 +80,8 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
                 <Link href="/login">Entrar</Link>
               </Button>
             )}
-            
+
+            <ThemeToggle />
             <Button variant="ghost" size="icon" className="md:hidden">
               <Menu className="h-5 w-5" />
             </Button>

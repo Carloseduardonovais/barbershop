@@ -8,7 +8,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { Calendar, Clock, MapPin, Scissors, XCircle, Loader2, Link } from 'lucide-react';
+import { Calendar, Clock, MapPin, Scissors, XCircle, Loader2 } from 'lucide-react';
+import { Link } from 'wouter';
 import {
   AlertDialog,
   AlertDialogAction,
