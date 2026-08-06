@@ -9,9 +9,13 @@ import {
   usersTable,
   paymentsTable,
   professionalServicesTable,
+  settingsTable,
+  notificationsLogTable,
 } from "@workspace/db";
 import { eq, and, sql, inArray } from "drizzle-orm";
 import { requireAuth, requireAdmin, optionalAuth } from "../middlewares/auth";
+import { sendWhatsApp, buildConfirmationMessage } from "../services/whatsapp";
+import { logger } from "../lib/logger";
 
 const router = Router();
 
@@ -171,6 +175,62 @@ router.post("/", optionalAuth, async (req: Request, res: Response) => {
   await db.insert(appointmentServicesTable).values(
     apptServices.map((s) => ({ appointmentId: appt.id, ...s })),
   );
+
+  // ── WhatsApp confirmation ─────────────────────────────────────────────────
+  // Fire-and-forget: errors are logged but do NOT fail the response
+  (async () => {
+    try {
+      const [settingsRow] = await db.select().from(settingsTable).limit(1);
+      if (!settingsRow?.whatsappEnabled) return;
+
+      // Resolve client phone
+      let clientPhone: string | null = null;
+      let clientName = "Cliente";
+      if (resolvedClientId) {
+        const [cl] = await db.select().from(clientsTable).where(eq(clientsTable.id, resolvedClientId)).limit(1);
+        if (cl) {
+          const [cu] = await db.select().from(usersTable).where(eq(usersTable.id, cl.userId)).limit(1);
+          clientPhone = cu?.phone ?? null;
+          clientName = cu?.name ?? "Cliente";
+        }
+      }
+      if (!clientPhone) return;
+
+      // Resolve professional name
+      const [prof] = await db.select().from(professionalsTable).where(eq(professionalsTable.id, professionalId)).limit(1);
+      const [profUser] = prof ? await db.select().from(usersTable).where(eq(usersTable.id, prof.userId)).limit(1) : [undefined];
+
+      const scheduledDate = new Date(scheduledAt);
+      const dateStr = scheduledDate.toLocaleDateString("pt-BR");
+      const timeStr = scheduledDate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      const serviceNameStr = apptServices.map((s) => s.serviceName).join(", ");
+
+      const text = buildConfirmationMessage({
+        clientName,
+        professionalName: profUser?.name ?? "Profissional",
+        serviceName: serviceNameStr,
+        date: dateStr,
+        time: timeStr,
+        shopName: settingsRow.shopName,
+      });
+
+      const ok = await sendWhatsApp({ to: clientPhone, text });
+      await db.insert(notificationsLogTable).values({
+        appointmentId: appt.id,
+        type: "confirmation",
+        channel: "whatsapp",
+        toPhone: clientPhone,
+        status: ok ? "sent" : "failed",
+        sentAt: ok ? new Date() : null,
+        errorMessage: ok ? null : "WhatsApp provider returned failure",
+      });
+
+      logger.info({ appointmentId: appt.id, ok }, "WhatsApp confirmation dispatched");
+    } catch (err) {
+      logger.error({ err }, "WhatsApp confirmation error");
+    }
+  })();
+  // ─────────────────────────────────────────────────────────────────────────
 
   res.status(201).json(await buildApptDto(appt));
 });
