@@ -3,8 +3,37 @@ import { db } from "@workspace/db";
 import { galleryTable } from "@workspace/db";
 import { eq, asc } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
+import { ObjectStorageService } from "../lib/objectStorage";
+import { RequestUploadUrlBody, RequestUploadUrlResponse } from "@workspace/api-zod";
+
+const objectStorageService = new ObjectStorageService();
 
 const router = Router();
+
+// POST /api/gallery/upload — upload image to object storage
+router.post("/upload", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  const parsed = RequestUploadUrlBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Missing or invalid fields (name, size, contentType required)" });
+    return;
+  }
+  const { name, size, contentType } = parsed.data;
+  if (size > 5 * 1024 * 1024) {
+    res.status(400).json({ error: "Arquivo muito grande. Limite: 5 MB" });
+    return;
+  }
+  if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+    res.status(400).json({ error: "Formato inválido. Use JPEG, PNG ou WebP" });
+    return;
+  }
+  try {
+    const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+    const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+    res.json(RequestUploadUrlResponse.parse({ uploadURL, objectPath, metadata: { name, size, contentType } }));
+  } catch (error) {
+    res.status(500).json({ error: "Falha ao gerar URL de upload" });
+  }
+});
 
 // GET /api/gallery — public
 router.get("/", async (_req, res: Response) => {

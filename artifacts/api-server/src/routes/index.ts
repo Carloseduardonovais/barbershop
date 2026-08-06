@@ -10,10 +10,12 @@ import inventory from "./inventory";
 import settings from "./settings";
 import dashboard from "./dashboard";
 import gallery from "./gallery";
+import storage from "./storage";
 
 const router = Router();
 
 router.use("/healthz", health);
+router.use("/storage", storage);
 router.use("/auth", auth);
 router.use("/professionals", professionals);
 router.use("/services", services);

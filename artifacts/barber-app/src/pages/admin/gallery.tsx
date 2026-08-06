@@ -1,16 +1,134 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { customFetch } from '@workspace/api-client-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Plus, Trash2, Image as ImageIcon } from 'lucide-react';
+import { Loader2, Plus, Trash2, Image as ImageIcon, Upload, X } from 'lucide-react';
 
 type GalleryItem = { id: string; url: string; caption: string | null; sortOrder: number; active: boolean; createdAt: string };
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function useImageUpload(endpoint: string) {
+  const [isUploading, setIsUploading] = useState(false);
+
+  const uploadImage = useCallback(async (file: File): Promise<{ objectPath: string; servingUrl: string }> => {
+    setIsUploading(true);
+    try {
+      // Step 1: request presigned URL
+      const { uploadURL, objectPath } = await customFetch<{ uploadURL: string; objectPath: string }>(endpoint, {
+        method: 'POST',
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+
+      // Step 2: upload directly to GCS
+      const putResponse = await fetch(uploadURL, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': file.type },
+      });
+      if (!putResponse.ok) throw new Error('Falha ao enviar arquivo');
+
+      const servingUrl = `/api/storage${objectPath}`;
+      return { objectPath, servingUrl };
+    } finally {
+      setIsUploading(false);
+    }
+  }, [endpoint]);
+
+  return { uploadImage, isUploading };
+}
+
+function ImageUploadInput({
+  onUploaded,
+  endpoint,
+  preview,
+  onClear,
+}: {
+  onUploaded: (url: string) => void;
+  endpoint: string;
+  preview: string | null;
+  onClear: () => void;
+}) {
+  const { toast } = useToast();
+  const { uploadImage, isUploading } = useImageUpload(endpoint);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleFile = async (file: File) => {
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      toast({ variant: 'destructive', title: 'Formato inválido', description: 'Use JPEG, PNG ou WebP' });
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      toast({ variant: 'destructive', title: 'Arquivo muito grande', description: 'Limite: 5 MB' });
+      return;
+    }
+    try {
+      const { servingUrl } = await uploadImage(file);
+      onUploaded(servingUrl);
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Erro no upload', description: err.message });
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      {preview ? (
+        <div className="relative group w-full aspect-video rounded-lg overflow-hidden border border-border bg-muted">
+          <img src={preview} alt="Preview" className="w-full h-full object-cover" />
+          <button
+            type="button"
+            onClick={onClear}
+            className="absolute top-2 right-2 bg-background/80 backdrop-blur-sm rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : (
+        <div
+          className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-primary/50 hover:bg-muted/30 transition-colors"
+          onClick={() => inputRef.current?.click()}
+          onDragOver={e => e.preventDefault()}
+          onDrop={e => {
+            e.preventDefault();
+            const file = e.dataTransfer.files[0];
+            if (file) handleFile(file);
+          }}
+        >
+          {isUploading ? (
+            <div className="flex flex-col items-center gap-2 text-muted-foreground">
+              <Loader2 className="h-8 w-8 animate-spin" />
+              <span className="text-sm">Enviando...</span>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-2 text-muted-foreground">
+              <Upload className="h-8 w-8 opacity-40" />
+              <p className="text-sm font-medium">Arraste ou clique para selecionar</p>
+              <p className="text-xs opacity-60">JPEG, PNG ou WebP · máx. 5 MB</p>
+            </div>
+          )}
+        </div>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={e => {
+          const file = e.target.files?.[0];
+          if (file) handleFile(file);
+          e.target.value = '';
+        }}
+      />
+    </div>
+  );
+}
 
 export default function AdminGallery() {
   const { toast } = useToast();
@@ -23,7 +141,7 @@ export default function AdminGallery() {
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
-  const [newUrl, setNewUrl] = useState('');
+  const [newImageUrl, setNewImageUrl] = useState<string | null>(null);
   const [newCaption, setNewCaption] = useState('');
   const [newSortOrder, setNewSortOrder] = useState('0');
 
@@ -32,15 +150,19 @@ export default function AdminGallery() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newImageUrl) {
+      toast({ variant: 'destructive', title: 'Selecione uma imagem antes de continuar' });
+      return;
+    }
     try {
       setIsAdding(true);
-      await customFetch('/api/gallery', { 
-        method: 'POST', 
-        body: JSON.stringify({ url: newUrl, caption: newCaption, sortOrder: parseInt(newSortOrder) || 0 }) 
+      await customFetch('/api/gallery', {
+        method: 'POST',
+        body: JSON.stringify({ url: newImageUrl, caption: newCaption, sortOrder: parseInt(newSortOrder) || 0 })
       });
       toast({ title: 'Foto adicionada com sucesso' });
       setIsAddOpen(false);
-      setNewUrl(''); setNewCaption(''); setNewSortOrder('0');
+      setNewImageUrl(null); setNewCaption(''); setNewSortOrder('0');
       queryClient.invalidateQueries({ queryKey: ['gallery', 'all'] });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Erro ao adicionar', description: error.message });
@@ -96,9 +218,9 @@ export default function AdminGallery() {
           {items.map(item => (
             <Card key={item.id} className={`overflow-hidden transition-all ${!item.active ? 'opacity-60' : ''}`}>
               <div className="aspect-square relative bg-muted flex items-center justify-center">
-                <img 
-                  src={item.url} 
-                  alt={item.caption || 'Galeria'} 
+                <img
+                  src={item.url}
+                  alt={item.caption || 'Galeria'}
                   className="w-full h-full object-cover"
                   loading="lazy"
                   onError={(e) => {
@@ -113,7 +235,6 @@ export default function AdminGallery() {
               </div>
               <CardContent className="p-4 space-y-4">
                 {item.caption && <p className="text-sm font-medium line-clamp-2">{item.caption}</p>}
-                
                 <div className="flex items-center justify-between pt-2 border-t border-border">
                   <div className="flex items-center gap-2">
                     <Switch checked={item.active} onCheckedChange={() => handleToggleActive(item)} />
@@ -139,15 +260,20 @@ export default function AdminGallery() {
       )}
 
       {/* Add Dialog */}
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+      <Dialog open={isAddOpen} onOpenChange={(open) => { setIsAddOpen(open); if (!open) { setNewImageUrl(null); setNewCaption(''); setNewSortOrder('0'); } }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Adicionar Nova Foto</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAdd} className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="url">URL da Imagem</Label>
-              <Input id="url" placeholder="https://..." value={newUrl} onChange={e => setNewUrl(e.target.value)} required />
+              <Label>Imagem</Label>
+              <ImageUploadInput
+                endpoint="/api/gallery/upload"
+                preview={newImageUrl}
+                onUploaded={setNewImageUrl}
+                onClear={() => setNewImageUrl(null)}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="caption">Legenda (Opcional)</Label>
@@ -159,7 +285,7 @@ export default function AdminGallery() {
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>Cancelar</Button>
-              <Button type="submit" disabled={isAdding}>
+              <Button type="submit" disabled={isAdding || !newImageUrl}>
                 {isAdding && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Adicionar Foto
               </Button>

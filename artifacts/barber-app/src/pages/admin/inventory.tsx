@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useListProducts, getListProductsQueryKey, useCreateProduct, useUpdateProduct, useCreateProductMovement, Product } from '@workspace/api-client-react';
+import { customFetch } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,9 +8,105 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Plus, Edit2, Search, ArrowDownUp, AlertTriangle, Package } from 'lucide-react';
+import { Loader2, Plus, Edit2, Search, ArrowDownUp, AlertTriangle, Package, Upload, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useQueryClient } from '@tanstack/react-query';
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+function ImageUploadInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (url: string) => void;
+}) {
+  const { toast } = useToast();
+  const [isUploading, setIsUploading] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleFile = useCallback(async (file: File) => {
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      toast({ variant: 'destructive', title: 'Formato inválido', description: 'Use JPEG, PNG ou WebP' });
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      toast({ variant: 'destructive', title: 'Arquivo muito grande', description: 'Limite: 5 MB' });
+      return;
+    }
+    setIsUploading(true);
+    try {
+      const { uploadURL, objectPath } = await customFetch<{ uploadURL: string; objectPath: string }>('/api/inventory/upload-image', {
+        method: 'POST',
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }),
+      });
+      const putResponse = await fetch(uploadURL, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': file.type },
+      });
+      if (!putResponse.ok) throw new Error('Falha ao enviar arquivo');
+      onChange(`/api/storage${objectPath}`);
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Erro no upload', description: err.message });
+    } finally {
+      setIsUploading(false);
+    }
+  }, [onChange, toast]);
+
+  return (
+    <div className="space-y-2">
+      {value ? (
+        <div className="relative group w-32 h-32 rounded-lg overflow-hidden border border-border bg-muted flex-shrink-0">
+          <img src={value} alt="Preview" className="w-full h-full object-cover" />
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            className="absolute top-1 right-1 bg-background/80 backdrop-blur-sm rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      ) : (
+        <div
+          className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-primary/50 hover:bg-muted/30 transition-colors"
+          onClick={() => inputRef.current?.click()}
+          onDragOver={e => e.preventDefault()}
+          onDrop={e => {
+            e.preventDefault();
+            const file = e.dataTransfer.files[0];
+            if (file) handleFile(file);
+          }}
+        >
+          {isUploading ? (
+            <div className="flex flex-col items-center gap-2 text-muted-foreground">
+              <Loader2 className="h-6 w-6 animate-spin" />
+              <span className="text-xs">Enviando...</span>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-2 text-muted-foreground">
+              <Upload className="h-6 w-6 opacity-40" />
+              <p className="text-xs font-medium">Arraste ou clique</p>
+              <p className="text-xs opacity-60">JPEG, PNG, WebP · máx. 5 MB</p>
+            </div>
+          )}
+        </div>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={e => {
+          const file = e.target.files?.[0];
+          if (file) handleFile(file);
+          e.target.value = '';
+        }}
+      />
+    </div>
+  );
+}
 
 export default function AdminInventory() {
   const { toast } = useToast();
@@ -85,7 +182,7 @@ export default function AdminInventory() {
       quantity: '1',
       reason: ''
     });
-    setEditingProduct(product); // Just to show the name in the dialog
+    setEditingProduct(product);
     setIsMovementDialogOpen(true);
   };
 
@@ -269,8 +366,11 @@ export default function AdminInventory() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="imageUrl">URL da Imagem</Label>
-              <Input id="imageUrl" placeholder="https://..." value={formData.imageUrl} onChange={e => setFormData({...formData, imageUrl: e.target.value})} />
+              <Label>Imagem do Produto</Label>
+              <ImageUploadInput
+                value={formData.imageUrl}
+                onChange={url => setFormData({ ...formData, imageUrl: url })}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-4">
