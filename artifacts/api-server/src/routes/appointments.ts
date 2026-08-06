@@ -11,7 +11,7 @@ import {
   professionalServicesTable,
 } from "@workspace/db";
 import { eq, and, sql, inArray } from "drizzle-orm";
-import { requireAuth, requireAdmin } from "../middlewares/auth";
+import { requireAuth, requireAdmin, optionalAuth } from "../middlewares/auth";
 
 const router = Router();
 
@@ -100,8 +100,8 @@ router.get("/", requireAuth, async (req: Request, res: Response) => {
   res.json(dtos);
 });
 
-// POST /api/appointments
-router.post("/", requireAuth, async (req: Request, res: Response) => {
+// POST /api/appointments — works for authenticated users and unauthenticated guests
+router.post("/", optionalAuth, async (req: Request, res: Response) => {
   const { professionalId, clientId, scheduledAt, serviceIds, notes, paymentMethod } = req.body;
 
   if (!professionalId || !scheduledAt || !serviceIds?.length || !paymentMethod) {
@@ -109,10 +109,10 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
     return;
   }
 
-  // Resolve clientId
+  // Resolve clientId — only for authenticated clients
   let resolvedClientId = clientId;
-  if (!resolvedClientId && req.user!.role === "client") {
-    const [client] = await db.select().from(clientsTable).where(eq(clientsTable.userId, req.user!.id)).limit(1);
+  if (!resolvedClientId && req.user?.role === "client") {
+    const [client] = await db.select().from(clientsTable).where(eq(clientsTable.userId, req.user.id)).limit(1);
     if (client) resolvedClientId = client.id;
   }
 
@@ -163,7 +163,7 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
     notes,
     paymentMethod: paymentMethod as any,
     totalPrice: String(totalPrice),
-    createdByRole: req.user!.role,
+    createdByRole: req.user?.role ?? "guest",
   }).returning();
 
   if (!appt) { res.status(500).json({ error: "Failed to create appointment" }); return; }

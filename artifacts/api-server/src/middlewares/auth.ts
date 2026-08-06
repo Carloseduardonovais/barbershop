@@ -49,3 +49,18 @@ export function requireRole(...roles: string[]) {
 
 export const requireAdmin = requireRole("admin");
 export const requireProfessional = requireRole("admin", "professional");
+
+/** Sets req.user if a valid Bearer token is present, but never rejects unauthenticated requests. */
+export function optionalAuth(req: Request, _res: Response, next: NextFunction): void {
+  const header = req.headers.authorization;
+  if (header?.startsWith("Bearer ")) {
+    const token = header.slice(7);
+    try {
+      const payload = verifyAccessToken(token);
+      req.user = { id: payload.sub, role: payload.role };
+    } catch {
+      // invalid token — treat as unauthenticated guest
+    }
+  }
+  next();
+}
