@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { usersTable, clientsTable } from "@workspace/db";
-import { eq, ilike, or, sql } from "drizzle-orm";
+import { usersTable, clientsTable, appointmentsTable, appointmentServicesTable } from "@workspace/db";
+import { eq, ilike, or, sql, desc, and, gte } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 
 const router = Router();
@@ -14,9 +14,12 @@ async function clientDto(client: typeof clientsTable.$inferSelect) {
     name: user?.name ?? "",
     email: user?.email ?? "",
     phone: user?.phone ?? "",
+    whatsapp: client.whatsapp ?? null,
     avatarUrl: user?.avatarUrl ?? null,
     birthDate: client.birthDate ?? null,
     notes: client.notes ?? null,
+    privateNotes: client.privateNotes ?? null,
+    isActive: client.isActive,
     totalVisits: client.totalVisits,
     lastVisitAt: client.lastVisitAt ?? null,
     createdAt: client.createdAt,
@@ -25,37 +28,58 @@ async function clientDto(client: typeof clientsTable.$inferSelect) {
 
 // GET /api/clients
 router.get("/", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { search, page = "1", limit = "20" } = req.query;
+  const { search, page = "1", limit = "20", isActive } = req.query;
   const pageNum = Math.max(1, parseInt(page as string, 10));
   const limitNum = Math.min(100, parseInt(limit as string, 10));
   const offset = (pageNum - 1) * limitNum;
 
-  let clientsQuery = db.select().from(clientsTable).innerJoin(usersTable, eq(clientsTable.userId, usersTable.id));
+  const conditions: any[] = [];
 
   if (search) {
-    clientsQuery = clientsQuery.where(
+    conditions.push(
       or(
         ilike(usersTable.name, `%${search}%`),
         ilike(usersTable.email, `%${search}%`),
         ilike(usersTable.phone, `%${search}%`),
-      ) as any,
-    ) as any;
+        ilike(clientsTable.whatsapp, `%${search}%`),
+      ),
+    );
   }
 
-  const [{ count }] = await db
+  if (isActive !== undefined) {
+    conditions.push(eq(clientsTable.isActive, isActive === "true"));
+  }
+
+  const baseQuery = db
+    .select()
+    .from(clientsTable)
+    .innerJoin(usersTable, eq(clientsTable.userId, usersTable.id));
+
+  const filteredQuery = conditions.length
+    ? (baseQuery.where(conditions.length === 1 ? conditions[0] : and(...conditions)) as any)
+    : baseQuery;
+
+  const countQuery = db
     .select({ count: sql<number>`count(*)::int` })
     .from(clientsTable)
     .innerJoin(usersTable, eq(clientsTable.userId, usersTable.id));
 
-  const rows = await clientsQuery.limit(limitNum).offset(offset);
+  const filteredCountQuery = conditions.length
+    ? (countQuery.where(conditions.length === 1 ? conditions[0] : and(...conditions)) as any)
+    : countQuery;
 
-  const data = await Promise.all(rows.map((r) => clientDto(r.clients)));
+  const [[{ count }], rows] = await Promise.all([
+    filteredCountQuery,
+    filteredQuery.orderBy(desc(clientsTable.lastVisitAt)).limit(limitNum).offset(offset),
+  ]);
+
+  const data = await Promise.all(rows.map((r: any) => clientDto(r.clients)));
   res.json({ data, total: count, page: pageNum, limit: limitNum });
 });
 
 // POST /api/clients
 router.post("/", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { name, email, password, phone, birthDate, notes } = req.body;
+  const { name, email, password, phone, whatsapp, birthDate, notes, privateNotes } = req.body;
   if (!name || !email || !password || !phone) {
     res.status(400).json({ error: "Missing required fields" });
     return;
@@ -66,7 +90,7 @@ router.post("/", requireAuth, requireAdmin, async (req: Request, res: Response) 
   const [user] = await db.insert(usersTable).values({ name, email, passwordHash, phone, role: "client" }).returning();
   if (!user) { res.status(500).json({ error: "Failed to create user" }); return; }
 
-  const [client] = await db.insert(clientsTable).values({ userId: user.id, birthDate, notes }).returning();
+  const [client] = await db.insert(clientsTable).values({ userId: user.id, birthDate, notes, privateNotes, whatsapp }).returning();
   res.status(201).json(await clientDto(client!));
 });
 
@@ -100,6 +124,108 @@ router.put("/me", requireAuth, async (req: Request, res: Response) => {
   res.json(await clientDto(updated!));
 });
 
+// GET /api/clients/:id/profile  — full CRM profile (admin only)
+router.get("/:id/profile", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  const clientId = String(req.params['id']);
+  const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, clientId)).limit(1);
+  if (!client) { res.status(404).json({ error: "Not found" }); return; }
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, client.userId)).limit(1);
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+
+  // All appointments with services
+  const appointments = await db
+    .select()
+    .from(appointmentsTable)
+    .where(eq(appointmentsTable.clientId, clientId))
+    .orderBy(desc(appointmentsTable.scheduledAt));
+
+  const appointmentIds = appointments.map((a) => a.id);
+  const allServices = appointmentIds.length
+    ? await db.select().from(appointmentServicesTable).where(
+        sql`${appointmentServicesTable.appointmentId} = ANY(${sql.raw(`ARRAY[${appointmentIds.map((id) => `'${id}'`).join(",")}]::text[]`)})`,
+      )
+    : [];
+
+  // Compute CRM metrics
+  const completedAppts = appointments.filter((a) => a.status === "completed" || a.status === "in_progress");
+  const totalSpent = completedAppts.reduce((sum, a) => sum + parseFloat(a.totalPrice ?? "0"), 0);
+  const averageTicket = completedAppts.length > 0 ? totalSpent / completedAppts.length : 0;
+
+  // Return frequency: avg days between completed visits
+  let returnFrequencyDays: number | null = null;
+  if (completedAppts.length >= 2) {
+    const sorted = [...completedAppts].sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
+    let totalDays = 0;
+    for (let i = 1; i < sorted.length; i++) {
+      const diff = (new Date(sorted[i].scheduledAt).getTime() - new Date(sorted[i - 1].scheduledAt).getTime()) / (1000 * 60 * 60 * 24);
+      totalDays += diff;
+    }
+    returnFrequencyDays = Math.round(totalDays / (sorted.length - 1));
+  }
+
+  // Next appointment
+  const now = new Date();
+  const nextAppointment = appointments.find(
+    (a) => new Date(a.scheduledAt) > now && a.status !== "cancelled" && a.status !== "no_show",
+  ) ?? null;
+
+  // Build appointment history with their services
+  const historyWithServices = appointments.slice(0, 20).map((appt) => {
+    const services = allServices.filter((s) => s.appointmentId === appt.id);
+    return {
+      id: appt.id,
+      scheduledAt: appt.scheduledAt,
+      endsAt: appt.endsAt,
+      status: appt.status,
+      totalPrice: appt.totalPrice,
+      paymentMethod: appt.paymentMethod,
+      notes: appt.notes,
+      services: services.map((s) => ({
+        serviceName: s.serviceName,
+        priceAtTime: s.priceAtTime,
+        durationMinutes: s.durationMinutes,
+      })),
+    };
+  });
+
+  res.json({
+    // Base info
+    id: client.id,
+    userId: client.userId,
+    name: user.name,
+    email: user.email,
+    phone: user.phone ?? "",
+    whatsapp: client.whatsapp ?? null,
+    avatarUrl: user.avatarUrl ?? null,
+    birthDate: client.birthDate ?? null,
+    notes: client.notes ?? null,
+    privateNotes: client.privateNotes ?? null,
+    isActive: client.isActive,
+    createdAt: client.createdAt,
+    // CRM metrics
+    totalVisits: client.totalVisits,
+    lastVisitAt: client.lastVisitAt ?? null,
+    totalSpent,
+    averageTicket,
+    returnFrequencyDays,
+    nextAppointment: nextAppointment
+      ? {
+          id: nextAppointment.id,
+          scheduledAt: nextAppointment.scheduledAt,
+          endsAt: nextAppointment.endsAt,
+          status: nextAppointment.status,
+          totalPrice: nextAppointment.totalPrice,
+          services: allServices
+            .filter((s) => s.appointmentId === nextAppointment.id)
+            .map((s) => ({ serviceName: s.serviceName, durationMinutes: s.durationMinutes })),
+        }
+      : null,
+    // History (last 20)
+    appointmentHistory: historyWithServices,
+  });
+});
+
 // GET /api/clients/:id
 router.get("/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
   const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, String(req.params['id']))).limit(1);
@@ -109,7 +235,7 @@ router.get("/:id", requireAuth, requireAdmin, async (req: Request, res: Response
 
 // PUT /api/clients/:id
 router.put("/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { name, phone, birthDate, avatarUrl } = req.body;
+  const { name, phone, whatsapp, birthDate, avatarUrl, notes, privateNotes, isActive } = req.body;
   const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, String(req.params['id']))).limit(1);
   if (!client) { res.status(404).json({ error: "Not found" }); return; }
 
@@ -124,6 +250,10 @@ router.put("/:id", requireAuth, requireAdmin, async (req: Request, res: Response
 
   await db.update(clientsTable).set({
     ...(birthDate !== undefined && { birthDate }),
+    ...(notes !== undefined && { notes }),
+    ...(privateNotes !== undefined && { privateNotes }),
+    ...(whatsapp !== undefined && { whatsapp }),
+    ...(isActive !== undefined && { isActive }),
     updatedAt: new Date(),
   }).where(eq(clientsTable.id, client.id));
 
