@@ -8,3 +8,5 @@ export * from "./inventory";
 export * from "./notifications";
 export * from "./settings";
 export * from "./gallery";
+export * from "./waiting-list";
+export * from "./cash-register";

@@ -27,6 +27,8 @@ import AdminInventory from '@/pages/admin/inventory';
 import AdminSettings from '@/pages/admin/settings';
 import AdminGallery from '@/pages/admin/gallery';
 import AdminClientProfile from '@/pages/admin/client-profile';
+import AdminFila from '@/pages/admin/fila';
+import AdminCaixa from '@/pages/admin/caixa';
 
 import ProfessionalDashboard from '@/pages/professional/dashboard';
 
@@ -105,6 +107,16 @@ function Router() {
       <Route path="/admin/clientes/:id">
         <AdminRoute>
           <AdminLayout><AdminClientProfile /></AdminLayout>
+        </AdminRoute>
+      </Route>
+      <Route path="/admin/fila">
+        <AdminRoute>
+          <AdminLayout><AdminFila /></AdminLayout>
+        </AdminRoute>
+      </Route>
+      <Route path="/admin/caixa">
+        <AdminRoute>
+          <AdminLayout><AdminCaixa /></AdminLayout>
         </AdminRoute>
       </Route>
 

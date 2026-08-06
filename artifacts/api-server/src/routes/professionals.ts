@@ -84,6 +84,13 @@ router.post("/", requireAuth, requireAdmin, async (req: Request, res: Response) 
   res.status(201).json(await buildProfessionalDto(prof));
 });
 
+// GET /api/professionals/me  — return professional record for the authenticated user
+router.get("/me", requireAuth, async (req: Request, res: Response) => {
+  const [prof] = await db.select().from(professionalsTable).where(eq(professionalsTable.userId, req.user!.id)).limit(1);
+  if (!prof) { res.status(404).json({ error: "Professional profile not found for this user" }); return; }
+  res.json(await buildProfessionalDto(prof));
+});
+
 // GET /api/professionals/:id
 router.get("/:id", async (req: Request, res: Response) => {
   const [prof] = await db.select().from(professionalsTable).where(eq(professionalsTable.id, String(req.params['id']))).limit(1);

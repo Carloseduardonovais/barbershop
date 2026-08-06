@@ -11,8 +11,10 @@ import {
   professionalServicesTable,
   settingsTable,
   notificationsLogTable,
+  productsTable,
+  productMovementsTable,
 } from "@workspace/db";
-import { eq, and, sql, inArray } from "drizzle-orm";
+import { eq, and, sql, inArray, desc } from "drizzle-orm";
 import { requireAuth, requireAdmin, optionalAuth } from "../middlewares/auth";
 import { sendWhatsApp, buildConfirmationMessage } from "../services/whatsapp";
 import { logger } from "../lib/logger";
@@ -303,8 +305,46 @@ router.delete("/:id", requireAuth, async (req: Request, res: Response) => {
   res.json(await buildApptDto(updated!));
 });
 
-// POST /api/appointments/:id/payment
-router.post("/:id/payment", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+// POST /api/appointments/:id/products — record product consumption (barbeiro registers products used)
+router.post("/:id/products", requireAuth, async (req: Request, res: Response) => {
+  const apptId = String(req.params['id']);
+  const { products } = req.body; // [{ productId, quantity }]
+
+  if (!products?.length) { res.status(400).json({ error: "products array required" }); return; }
+
+  const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, apptId)).limit(1);
+  if (!appt) { res.status(404).json({ error: "Appointment not found" }); return; }
+
+  const results = [];
+  for (const { productId, quantity } of products) {
+    if (!productId || !quantity || quantity <= 0) continue;
+
+    const [product] = await db.select().from(productsTable).where(eq(productsTable.id, productId)).limit(1);
+    if (!product) continue;
+
+    // Deduct from stock
+    await db.update(productsTable)
+      .set({ stockQuantity: sql`${productsTable.stockQuantity} - ${quantity}`, updatedAt: new Date() })
+      .where(eq(productsTable.id, productId));
+
+    // Record movement
+    const [movement] = await db.insert(productMovementsTable).values({
+      productId,
+      type: "out",
+      quantity,
+      reason: `Usado no atendimento #${apptId.slice(0, 8)}`,
+      appointmentId: apptId,
+      performedBy: req.user!.id,
+    }).returning();
+
+    results.push({ productId, productName: product.name, quantity, movementId: movement!.id });
+  }
+
+  res.status(201).json({ consumed: results });
+});
+
+// POST /api/appointments/:id/payment  — professionals can also record payment for their own appointments
+router.post("/:id/payment", requireAuth, async (req: Request, res: Response) => {
   const { method, amount } = req.body;
   if (!method || amount === undefined) { res.status(400).json({ error: "method and amount required" }); return; }
 
