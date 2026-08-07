@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
-import { Scissors, Calendar, Users, Briefcase, Box, Settings, LogOut, Menu, X, LayoutDashboard, Images, ListOrdered, Wallet } from 'lucide-react';
+import { Scissors, Calendar, Users, Briefcase, Box, Settings, LogOut, Menu, X, LayoutDashboard, Images, ListOrdered, Wallet, BarChart2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -20,6 +20,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     { href: '/admin/estoque', label: 'Estoque', icon: Box },
     { href: '/admin/fila', label: 'Fila de Espera', icon: ListOrdered },
     { href: '/admin/caixa', label: 'Caixa', icon: Wallet },
+    { href: '/admin/relatorios', label: 'Relatórios', icon: BarChart2 },
     { href: '/admin/galeria', label: 'Galeria', icon: Images },
     { href: '/admin/configuracoes', label: 'Configurações', icon: Settings },
   ];

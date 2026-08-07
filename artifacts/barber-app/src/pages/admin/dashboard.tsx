@@ -1,15 +1,120 @@
-import { useGetDashboardStats, getGetDashboardStatsQueryKey, useGetAppointmentsByDay, getGetAppointmentsByDayQueryKey, useGetTopServices, getGetTopServicesQueryKey, useGetProfessionalStats, getGetProfessionalStatsQueryKey } from '@workspace/api-client-react';
+import { useQuery } from '@tanstack/react-query';
+import { useGetDashboardStats, getGetDashboardStatsQueryKey, useGetAppointmentsByDay, getGetAppointmentsByDayQueryKey, useGetTopServices, getGetTopServicesQueryKey, useGetProfessionalStats, getGetProfessionalStatsQueryKey, customFetch } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, TrendingUp, Users, CalendarCheck, DollarSign, AlertTriangle } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Loader2, TrendingUp, Users, CalendarCheck, DollarSign, AlertTriangle, Cake, UserMinus, UserX } from 'lucide-react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { Link } from 'wouter';
+
+interface RetentionData {
+  atRisk: { id: string; name: string; phone: string; daysSinceLastVisit: number; totalVisits: number }[];
+  neverReturned: { id: string; name: string; phone: string; daysSinceLastVisit: number }[];
+  birthdays: { id: string; name: string; phone: string; daysUntilBirthday: number; birthDate: string }[];
+}
+
+function RetentionAlerts({ data }: { data: RetentionData }) {
+  const total = data.atRisk.length + data.neverReturned.length + data.birthdays.length;
+  if (total === 0) return null;
+
+  return (
+    <Card className="border-amber-500/30 bg-amber-500/5">
+      <CardHeader className="flex flex-row items-center justify-between pb-3">
+        <CardTitle className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+          <AlertTriangle className="h-4 w-4" /> Alertas de Retenção
+        </CardTitle>
+        <Badge variant="secondary" className="bg-amber-500/10 text-amber-600 border-amber-500/20">{total} alertas</Badge>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Birthdays */}
+        {data.birthdays.length > 0 && (
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <Cake className="h-3.5 w-3.5 text-pink-500" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Aniversariantes (próx. 7 dias)</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {data.birthdays.slice(0, 5).map(c => (
+                <Link key={c.id} href={`/admin/clientes/${c.id}`}>
+                  <Badge variant="outline" className="cursor-pointer hover:bg-pink-500/10 border-pink-500/30 text-pink-600 gap-1">
+                    🎂 {c.name}
+                    {c.daysUntilBirthday === 0 ? ' — Hoje!' : c.daysUntilBirthday === 1 ? ' — Amanhã' : ` — em ${c.daysUntilBirthday}d`}
+                  </Badge>
+                </Link>
+              ))}
+              {data.birthdays.length > 5 && <Badge variant="outline" className="text-muted-foreground">+{data.birthdays.length - 5} mais</Badge>}
+            </div>
+          </div>
+        )}
+
+        {/* At-risk */}
+        {data.atRisk.length > 0 && (
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <UserMinus className="h-3.5 w-3.5 text-orange-500" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Em risco (30-90 dias sem visita)</span>
+            </div>
+            <div className="space-y-1">
+              {data.atRisk.slice(0, 4).map(c => (
+                <Link key={c.id} href={`/admin/clientes/${c.id}`}>
+                  <div className="flex items-center justify-between py-1 px-2 rounded hover:bg-muted/60 cursor-pointer group">
+                    <span className="text-sm font-medium group-hover:text-primary transition-colors">{c.name}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">{c.totalVisits} visita{c.totalVisits !== 1 ? 's' : ''}</span>
+                      <Badge variant="outline" className="text-xs text-orange-600 border-orange-500/30">
+                        {c.daysSinceLastVisit}d sem visita
+                      </Badge>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+              {data.atRisk.length > 4 && (
+                <Link href="/admin/clientes">
+                  <p className="text-xs text-primary text-center mt-1 hover:underline cursor-pointer">
+                    Ver +{data.atRisk.length - 4} mais no CRM
+                  </p>
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Never returned */}
+        {data.neverReturned.length > 0 && (
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <UserX className="h-3.5 w-3.5 text-red-500" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Nunca retornaram (1 visita, +14 dias)</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {data.neverReturned.slice(0, 6).map(c => (
+                <Link key={c.id} href={`/admin/clientes/${c.id}`}>
+                  <Badge key={c.id} variant="outline" className="cursor-pointer hover:bg-red-500/10 border-red-500/30 text-red-600">
+                    {c.name} ({c.daysSinceLastVisit}d)
+                  </Badge>
+                </Link>
+              ))}
+              {data.neverReturned.length > 6 && <Badge variant="outline" className="text-muted-foreground">+{data.neverReturned.length - 6} mais</Badge>}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function AdminDashboard() {
   const { data: stats, isLoading: isLoadingStats } = useGetDashboardStats({ period: 'month' }, { query: { queryKey: getGetDashboardStatsQueryKey({ period: 'month' }) } });
   const { data: appointmentsByDay, isLoading: isLoadingChart } = useGetAppointmentsByDay({ query: { queryKey: getGetAppointmentsByDayQueryKey() } });
   const { data: topServices, isLoading: isLoadingTop } = useGetTopServices({ query: { queryKey: getGetTopServicesQueryKey() } });
   const { data: profStats, isLoading: isLoadingProfs } = useGetProfessionalStats({ period: 'month' }, { query: { queryKey: getGetProfessionalStatsQueryKey({ period: 'month' }) } });
+  const { data: retention } = useQuery<RetentionData>({
+    queryKey: ['clients-retention'],
+    queryFn: () => customFetch<RetentionData>('/api/clients/retention'),
+    staleTime: 5 * 60 * 1000,
+  });
 
   const isLoading = isLoadingStats || isLoadingChart || isLoadingTop || isLoadingProfs;
 
@@ -90,6 +195,11 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Retention Alerts */}
+      {retention && (retention.atRisk.length > 0 || retention.neverReturned.length > 0 || retention.birthdays.length > 0) && (
+        <RetentionAlerts data={retention} />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Trend Chart */}

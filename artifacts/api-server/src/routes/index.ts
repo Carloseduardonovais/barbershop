@@ -13,6 +13,7 @@ import gallery from "./gallery";
 import storage from "./storage";
 import waitingList from "./waiting-list";
 import cashRegister from "./cash-register";
+import reports from "./reports";
 
 const router = Router();
 
@@ -30,5 +31,6 @@ router.use("/dashboard", dashboard);
 router.use("/gallery", gallery);
 router.use("/waiting-list", waitingList);
 router.use("/cash-register", cashRegister);
+router.use("/reports", reports);
 
 export default router;

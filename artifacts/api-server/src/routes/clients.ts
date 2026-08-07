@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { usersTable, clientsTable, appointmentsTable, appointmentServicesTable } from "@workspace/db";
-import { eq, ilike, or, sql, desc, and, gte } from "drizzle-orm";
+import { eq, ilike, or, sql, desc, and, gte, lt, isNotNull, lte } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 
 const router = Router();
@@ -259,6 +259,106 @@ router.put("/:id", requireAuth, requireAdmin, async (req: Request, res: Response
 
   const [updated] = await db.select().from(clientsTable).where(eq(clientsTable.id, client.id)).limit(1);
   res.json(await clientDto(updated!));
+});
+
+// GET /api/clients/retention — at-risk, never-returned, and upcoming birthdays
+router.get("/retention", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  const now = new Date();
+
+  // At-risk: haven't visited in 30-90 days
+  const inactiveFrom = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+  const inactiveTo   = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const atRiskClients = await db
+    .select()
+    .from(clientsTable)
+    .where(
+      and(
+        isNotNull(clientsTable.lastVisitAt),
+        gte(clientsTable.lastVisitAt, inactiveFrom),
+        lte(clientsTable.lastVisitAt, inactiveTo),
+        eq(clientsTable.isActive, true),
+      ) as any,
+    )
+    .orderBy(desc(clientsTable.lastVisitAt))
+    .limit(20);
+
+  // Never returned: only 1 visit, lastVisitAt > 14 days ago
+  const neverReturnedCutoff = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+  const neverReturnedClients = await db
+    .select()
+    .from(clientsTable)
+    .where(
+      and(
+        eq(clientsTable.totalVisits, 1),
+        isNotNull(clientsTable.lastVisitAt),
+        lt(clientsTable.lastVisitAt, neverReturnedCutoff),
+        eq(clientsTable.isActive, true),
+      ) as any,
+    )
+    .limit(20);
+
+  // Upcoming birthdays — next 7 days
+  const birthdayClients: any[] = [];
+  for (let d = 0; d <= 7; d++) {
+    const day = new Date(now.getTime() + d * 24 * 60 * 60 * 1000);
+    const mm = String(day.getMonth() + 1).padStart(2, "0");
+    const dd = String(day.getDate()).padStart(2, "0");
+    const monthDay = `${mm}-${dd}`;
+    const rows = await db
+      .select()
+      .from(clientsTable)
+      .where(
+        and(
+          isNotNull(clientsTable.birthDate),
+          sql`RIGHT(${clientsTable.birthDate}, 5) = ${monthDay}`,
+          eq(clientsTable.isActive, true),
+        ) as any,
+      );
+    for (const c of rows) {
+      birthdayClients.push({ ...c, daysUntilBirthday: d });
+    }
+  }
+
+  // Resolve user info for all lists
+  const resolveList = async (list: typeof clientsTable.$inferSelect[]) => {
+    return Promise.all(list.map(async (c) => {
+      const [u] = await db.select().from(usersTable).where(eq(usersTable.id, c.userId)).limit(1);
+      const daysSince = c.lastVisitAt
+        ? Math.floor((now.getTime() - new Date(c.lastVisitAt).getTime()) / (1000 * 60 * 60 * 24))
+        : null;
+      return {
+        id: c.id,
+        name: u?.name ?? "",
+        phone: u?.phone ?? "",
+        whatsapp: c.whatsapp ?? null,
+        totalVisits: c.totalVisits,
+        lastVisitAt: c.lastVisitAt ?? null,
+        daysSinceLastVisit: daysSince,
+        birthDate: c.birthDate ?? null,
+      };
+    }));
+  };
+
+  const resolveBirthdays = async (list: any[]) => {
+    return Promise.all(list.map(async (c) => {
+      const [u] = await db.select().from(usersTable).where(eq(usersTable.id, c.userId)).limit(1);
+      return {
+        id: c.id,
+        name: u?.name ?? "",
+        phone: u?.phone ?? "",
+        whatsapp: c.whatsapp ?? null,
+        birthDate: c.birthDate,
+        daysUntilBirthday: c.daysUntilBirthday,
+      };
+    }));
+  };
+
+  res.json({
+    atRisk: await resolveList(atRiskClients),
+    neverReturned: await resolveList(neverReturnedClients),
+    birthdays: await resolveBirthdays(birthdayClients),
+  });
 });
 
 export default router;

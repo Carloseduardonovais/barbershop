@@ -317,6 +317,36 @@ router.delete("/:id", requireAuth, async (req: Request, res: Response) => {
   }).where(eq(appointmentsTable.id, appt.id));
 
   const [updated] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, appt.id)).limit(1);
+
+  // Fire-and-forget WhatsApp cancellation notification
+  (async () => {
+    try {
+      const [settings] = await db.select().from(settingsTable).limit(1);
+      if (!settings?.whatsappEnabled || !appt.clientId) return;
+      const [client] = await db.select().from(clientsTable).where(eq(clientsTable.id, appt.clientId)).limit(1);
+      if (!client) return;
+      const [cUser] = await db.select().from(usersTable).where(eq(usersTable.id, client.userId)).limit(1);
+      const phone = cUser?.phone ?? (client as any).whatsapp;
+      if (!phone) return;
+      const { buildCancellationMessage, sendWhatsApp } = await import("../services/whatsapp");
+      const { notificationsLogTable } = await import("@workspace/db");
+      const scheduledDate = new Date(appt.scheduledAt);
+      const text = buildCancellationMessage({
+        clientName: cUser?.name ?? "Cliente",
+        date: scheduledDate.toLocaleDateString("pt-BR"),
+        time: scheduledDate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+        shopName: settings.shopName,
+        reason: reason,
+      });
+      const ok = await sendWhatsApp({ to: phone, text });
+      await db.insert(notificationsLogTable).values({
+        appointmentId: appt.id, type: "cancellation", channel: "whatsapp",
+        toPhone: phone, status: ok ? "sent" : "failed",
+        sentAt: ok ? new Date() : null,
+      });
+    } catch (_) { /* best-effort */ }
+  })();
+
   res.json(await buildApptDto(updated!));
 });
 

@@ -132,3 +132,28 @@ export function buildCancellationMessage(params: {
     `\nPara reagendar, acesse nosso site.`
   );
 }
+
+export function buildBirthdayMessage(params: {
+  clientName: string;
+  shopName: string;
+}): string {
+  return (
+    `Feliz aniversário, ${params.clientName}! 🎂🎉\n\n` +
+    `A equipe do *${params.shopName}* deseja um dia cheio de alegria e realizações!\n\n` +
+    `Como presente, venha nos visitar — teremos um mimo especial esperando por você. 🎁\n\n` +
+    `Agende agora e celebre com estilo! ✂️💈`
+  );
+}
+
+export function buildReturnReminderMessage(params: {
+  clientName: string;
+  shopName: string;
+  daysSince: number;
+}): string {
+  return (
+    `Olá, ${params.clientName}! Saudades de você! 💈\n\n` +
+    `Faz ${params.daysSince} dias que você não nos visita no *${params.shopName}*.\n\n` +
+    `Que tal marcar um horário e voltar com o visual renovado? ✂️\n\n` +
+    `Agende agora — estamos esperando você!`
+  );
+}

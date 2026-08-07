@@ -6,6 +6,8 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "reminder_24h",
   "reminder_1h",
   "cancellation",
+  "birthday",
+  "return_reminder",
 ]);
 
 export const notificationChannelEnum = pgEnum("notification_channel", [
