@@ -1,0 +1,164 @@
+Sprint 5 — Produtos, Estoque e Reservas
+
+Agora quero desenvolver o módulo completo de Produtos e Estoque.
+
+Este módulo deverá atender dois cenários:
+
+1. Produtos utilizados durante o atendimento.
+
+Exemplos:
+
+- Pomadas
+- Shampoo
+- Balm
+- Óleo
+- Navalhas
+- Cera
+
+2. Produtos vendidos para retirada.
+
+Exemplos:
+
+Produtos para barba
+
+Produtos para cabelo
+
+Doces venezuelanos
+
+Produtos colombianos
+
+Bebidas
+
+------------------------------------------------
+
+Cadastro de Produto
+
+Cada produto deverá possuir:
+
+- Nome
+- Categoria
+- Descrição
+- Foto
+- Código interno (opcional)
+- Preço de venda
+- Custo
+- Quantidade atual
+- Estoque mínimo
+- Unidade
+- Ativo/Inativo
+
+------------------------------------------------
+
+Categorias
+
+As categorias não deverão ficar fixas.
+
+O administrador poderá criar novas categorias.
+
+------------------------------------------------
+
+Controle de Estoque
+
+Registrar automaticamente:
+
+Entrada
+
+Saída
+
+Ajuste manual
+
+Consumo durante atendimento
+
+Venda
+
+Reserva
+
+Todo movimento deverá gerar histórico.
+
+------------------------------------------------
+
+Reserva
+
+O cliente poderá reservar produtos durante o agendamento.
+
+Esses produtos ficarão separados até o atendimento.
+
+Após a retirada:
+
+o estoque deverá ser atualizado automaticamente.
+
+------------------------------------------------
+
+Tela do Estoque
+
+Quero uma tela semelhante a um ERP.
+
+Filtros:
+
+Categoria
+
+Produto
+
+Estoque baixo
+
+Sem estoque
+
+Ativos
+
+Inativos
+
+------------------------------------------------
+
+Alertas
+
+Quando um produto atingir o estoque mínimo:
+
+mostrar alerta no Dashboard.
+
+------------------------------------------------
+
+Dashboard
+
+Adicionar indicadores:
+
+Produtos mais vendidos
+
+Produtos mais reservados
+
+Produtos com estoque baixo
+
+Valor do estoque
+
+Quantidade de produtos
+
+------------------------------------------------
+
+Histórico
+
+Cada produto deverá possuir:
+
+Todas as entradas
+
+Todas as saídas
+
+Quem alterou
+
+Quando alterou
+
+Motivo
+
+------------------------------------------------
+
+Performance
+
+Tudo deverá funcionar em tempo real.
+
+Sem recarregar páginas.
+
+------------------------------------------------
+
+Ao finalizar:
+
+Executar todos os testes.
+
+Garantir que nenhum erro foi introduzido.
