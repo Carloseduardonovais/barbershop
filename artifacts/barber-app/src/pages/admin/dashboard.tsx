@@ -3,7 +3,7 @@ import { useGetDashboardStats, getGetDashboardStatsQueryKey, useGetAppointmentsB
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Loader2, TrendingUp, Users, CalendarCheck, DollarSign, AlertTriangle, Cake, UserMinus, UserX } from 'lucide-react';
+import { Loader2, TrendingUp, Users, CalendarCheck, DollarSign, AlertTriangle, Cake, UserMinus, UserX, Package, TrendingDown } from 'lucide-react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -110,6 +110,12 @@ export default function AdminDashboard() {
   const { data: appointmentsByDay, isLoading: isLoadingChart } = useGetAppointmentsByDay({ query: { queryKey: getGetAppointmentsByDayQueryKey() } });
   const { data: topServices, isLoading: isLoadingTop } = useGetTopServices({ query: { queryKey: getGetTopServicesQueryKey() } });
   const { data: profStats, isLoading: isLoadingProfs } = useGetProfessionalStats({ period: 'month' }, { query: { queryKey: getGetProfessionalStatsQueryKey({ period: 'month' }) } });
+  const { data: invStats } = useQuery<{ totalProducts: number; totalStockValue: number; lowStockCount: number; noStockCount: number; topSold: { name: string; quantity: number }[] }>({
+    queryKey: ['inv-stats-dash'],
+    queryFn: () => customFetch('/api/inventory/stats'),
+    staleTime: 5 * 60 * 1000,
+  });
+
   const { data: retention } = useQuery<RetentionData>({
     queryKey: ['clients-retention'],
     queryFn: () => customFetch<RetentionData>('/api/clients/retention'),
@@ -248,6 +254,41 @@ export default function AdminDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Product Stats */}
+      {invStats && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-4 w-4 text-primary" /> Estoque de Produtos
+            </CardTitle>
+            <div className="flex gap-3 text-sm">
+              <span className="text-muted-foreground">Valor total: <span className="font-bold text-foreground">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(invStats.totalStockValue)}</span></span>
+              {invStats.lowStockCount > 0 && (
+                <span className="flex items-center gap-1 text-amber-600 font-medium"><TrendingDown className="h-3.5 w-3.5" />{invStats.lowStockCount} em falta</span>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent>
+            {invStats.topSold.length > 0 ? (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Mais vendidos (30 dias)</p>
+                {invStats.topSold.map((p, i) => (
+                  <div key={i} className="flex items-center justify-between py-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground w-4">{i + 1}.</span>
+                      <span className="text-sm font-medium">{p.name}</span>
+                    </div>
+                    <Badge variant="outline" className="text-xs">{p.quantity} un</Badge>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground text-center py-4">Nenhuma venda registrada nos últimos 30 dias</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Professionals Table */}
       <Card>

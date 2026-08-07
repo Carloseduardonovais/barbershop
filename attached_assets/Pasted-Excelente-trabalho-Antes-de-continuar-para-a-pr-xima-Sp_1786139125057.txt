@@ -1,0 +1,217 @@
+Excelente trabalho.
+
+Antes de continuar para a próxima Sprint, quero criar um módulo completo de Administração do Sistema.
+
+O objetivo é que o proprietário da barbearia consiga administrar praticamente todo o sistema sem depender de um desenvolvedor.
+
+## Administrador padrão
+
+Criar um usuário administrador inicial.
+
+Email:
+carlos.antraco@gmail.com
+
+Senha inicial:
+admin123@
+
+Essa senha deverá ser obrigatoriamente alterada no primeiro acesso.
+
+O administrador poderá criar outros administradores posteriormente.
+
+------------------------------------------------
+
+## Painel Administrativo
+
+Quero um painel intuitivo, semelhante a um CMS moderno.
+
+Toda alteração deverá refletir automaticamente no site público e no sistema, sem necessidade de alterar código.
+
+------------------------------------------------
+
+## Serviços
+
+O administrador poderá:
+
+- Criar novos serviços.
+- Editar serviços.
+- Excluir serviços.
+- Ativar/Inativar serviços.
+- Alterar preços.
+- Alterar duração.
+- Alterar descrição.
+- Alterar foto/ícone do serviço.
+- Alterar categoria.
+- Definir quais profissionais executam aquele serviço.
+
+Exemplo:
+
+Hoje existem:
+
+- Corte
+- Barba
+- Corte + Barba
+
+Amanhã ele poderá criar:
+
+- Hidratação
+- Progressiva
+- Botox Capilar
+- Escova
+- Luzes
+- Tratamento Facial
+
+Sem alterar código.
+
+------------------------------------------------
+
+## Produtos
+
+O administrador poderá:
+
+- Criar produtos.
+- Editar produtos.
+- Excluir produtos.
+- Alterar foto.
+- Alterar preço.
+- Alterar descrição.
+- Alterar estoque.
+- Alterar categoria.
+- Ativar/Inativar.
+
+------------------------------------------------
+
+## Alimentos
+
+Mesmo comportamento dos produtos.
+
+O administrador poderá cadastrar:
+
+- Arepas
+- Cachapas
+- Tequeños
+- Doces
+- Refrigerantes
+- Café
+
+Tudo através do painel.
+
+------------------------------------------------
+
+## Categorias
+
+As categorias NÃO poderão ficar fixas.
+
+O administrador poderá criar novas categorias.
+
+Exemplo:
+
+Produtos para barba
+
+Produtos para cabelo
+
+Alimentos
+
+Bebidas
+
+Acessórios
+
+Qualquer categoria criada deverá aparecer automaticamente no site.
+
+------------------------------------------------
+
+## Galeria
+
+O administrador poderá:
+
+- Adicionar fotos.
+- Excluir fotos.
+- Alterar ordem.
+- Ativar/Inativar.
+
+------------------------------------------------
+
+## Landing Page
+
+Toda a Landing Page deverá ser dinâmica.
+
+Nenhum texto deverá ficar fixo no código.
+
+Tudo deverá ser alterado pelo administrador.
+
+Exemplos:
+
+- Nome da barbearia.
+- Logo.
+- Slogan.
+- Foto principal.
+- Horário.
+- Endereço.
+- Telefones.
+- WhatsApp.
+- Instagram.
+- Facebook.
+
+------------------------------------------------
+
+## Layout Dinâmico
+
+Este é um requisito muito importante.
+
+Quando o administrador criar:
+
+- novos serviços;
+- novos produtos;
+- novas categorias;
+- novos alimentos;
+
+o layout deverá se adaptar automaticamente.
+
+Não quero limites fixos como:
+
+4 cards por página.
+
+6 produtos.
+
+3 categorias.
+
+O sistema deverá organizar automaticamente os cards em grids responsivos.
+
+Se existirem:
+
+3 produtos
+
+mostrar 3.
+
+Se existirem:
+
+80 produtos
+
+mostrar 80 com paginação, busca e filtros.
+
+Nenhuma tela deverá depender de quantidade fixa de informações.
+
+------------------------------------------------
+
+## Upload de Imagens
+
+O administrador poderá enviar imagens diretamente pelo painel.
+
+Não quero apenas informar URLs.
+
+Quero upload de arquivos.
+
+O sistema deverá armazenar e organizar essas imagens corretamente.
+
+------------------------------------------------
+
+## Objetivo
+
+Quero transformar este sistema em uma plataforma totalmente administrável.
+
+No futuro desejo utilizá-lo para outras barbearias.
+
+Portanto, evite qualquer informação fixa no código.
+
+Tudo que puder ser configurado deverá ser gerenciado pelo painel administrativo.
+
+Antes de iniciar a implementação, apresente um plano de arquitetura explicando como garantirá que todo o sistema seja dinâmico e escalável.

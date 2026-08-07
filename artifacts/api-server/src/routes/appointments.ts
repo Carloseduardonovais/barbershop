@@ -266,6 +266,26 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
     updatedAt: new Date(),
   }).where(eq(appointmentsTable.id, appt.id));
 
+  // Fulfill product reservations on completion
+  if (status === "completed" && appt.status !== "completed") {
+    (async () => {
+      try {
+        const { productReservationsTable, productsTable, productMovementsTable } = await import("@workspace/db");
+        const { and: andOp, eq: eqOp } = await import("drizzle-orm");
+        const pending = await db.select().from(productReservationsTable)
+          .where(andOp(eqOp(productReservationsTable.appointmentId, appt.id), eqOp(productReservationsTable.status, "pending")));
+        for (const r of pending) {
+          const [prod] = await db.select().from(productsTable).where(eqOp(productsTable.id, r.productId)).limit(1);
+          if (!prod) continue;
+          const newQty = Math.max(0, Number(prod.stockQuantity) - Number(r.quantity));
+          await db.update(productsTable).set({ stockQuantity: String(newQty), updatedAt: new Date() }).where(eqOp(productsTable.id, prod.id));
+          await db.update(productReservationsTable).set({ status: "fulfilled", updatedAt: new Date() }).where(eqOp(productReservationsTable.id, r.id));
+          await db.insert(productMovementsTable).values({ productId: prod.id, type: "reservation_fulfilled", quantity: String(r.quantity), reason: `Retirada — agendamento ${appt.id}`, appointmentId: appt.id, performedBy: req.user?.id ?? null });
+        }
+      } catch (_) { /* best-effort */ }
+    })();
+  }
+
   // Update client stats on completion (only if transitioning TO completed)
   if (status === "completed" && appt.status !== "completed" && appt.clientId) {
     // Compute totalSpent from all payments for this client
@@ -317,6 +337,20 @@ router.delete("/:id", requireAuth, async (req: Request, res: Response) => {
   }).where(eq(appointmentsTable.id, appt.id));
 
   const [updated] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, appt.id)).limit(1);
+
+  // Cancel product reservations
+  (async () => {
+    try {
+      const { productReservationsTable, productMovementsTable } = await import("@workspace/db");
+      const { and: andOp, eq: eqOp } = await import("drizzle-orm");
+      const pending = await db.select().from(productReservationsTable)
+        .where(andOp(eqOp(productReservationsTable.appointmentId, appt.id), eqOp(productReservationsTable.status, "pending")));
+      for (const r of pending) {
+        await db.update(productReservationsTable).set({ status: "cancelled", updatedAt: new Date() }).where(eqOp(productReservationsTable.id, r.id));
+        await db.insert(productMovementsTable).values({ productId: r.productId, type: "reservation_cancelled", quantity: String(r.quantity), reason: `Reserva cancelada — agendamento ${appt.id}`, appointmentId: appt.id });
+      }
+    } catch (_) { /* best-effort */ }
+  })();
 
   // Fire-and-forget WhatsApp cancellation notification
   (async () => {

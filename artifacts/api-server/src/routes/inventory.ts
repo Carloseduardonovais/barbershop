@@ -1,16 +1,33 @@
 import { Router, type Request, type Response } from "express";
 import { db } from "@workspace/db";
-import { productsTable, productMovementsTable } from "@workspace/db";
-import { eq, lte, sql } from "drizzle-orm";
+import {
+  productsTable,
+  productMovementsTable,
+  productCategoriesTable,
+  productReservationsTable,
+  usersTable,
+} from "@workspace/db";
+import { eq, lte, sql, and, or, isNull, inArray, sum, ne } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
-import { RequestUploadUrlBody, RequestUploadUrlResponse } from "@workspace/api-zod";
 
 const objectStorageService = new ObjectStorageService();
-
 const router = Router();
 
-function productDto(p: typeof productsTable.$inferSelect) {
+// ── DTOs ───────────────────────────────────────────────────────────────────────
+
+async function productDto(p: any) {
+  // compute reserved qty from pending reservations
+  const [reserved] = await db
+    .select({ total: sql<string>`COALESCE(SUM(${productReservationsTable.quantity}), 0)` })
+    .from(productReservationsTable)
+    .where(
+      and(
+        eq(productReservationsTable.productId, p.id),
+        eq(productReservationsTable.status, "pending"),
+      ),
+    );
+  const reservedQty = Number(reserved?.total ?? 0);
   return {
     id: p.id,
     name: p.name,
@@ -20,108 +37,209 @@ function productDto(p: typeof productsTable.$inferSelect) {
     sku: p.sku ?? null,
     unit: p.unit,
     stockQuantity: Number(p.stockQuantity),
+    reservedQuantity: reservedQty,
+    availableQuantity: Math.max(0, Number(p.stockQuantity) - reservedQty),
     minStock: Number(p.minStock),
     costPrice: Number(p.costPrice),
     salePrice: p.salePrice ? Number(p.salePrice) : null,
+    forSale: p.forSale ?? false,
     active: p.active,
     createdAt: p.createdAt,
+    updatedAt: p.updatedAt,
   };
 }
 
-// POST /api/inventory/upload-image — upload product image to object storage
+// ── Upload image ───────────────────────────────────────────────────────────────
 router.post("/upload-image", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const parsed = RequestUploadUrlBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Missing or invalid fields (name, size, contentType required)" });
+  const { name, size, contentType } = req.body ?? {};
+  if (!name || !size || !contentType) {
+    res.status(400).json({ error: "name, size, contentType required" });
     return;
   }
-  const { name, size, contentType } = parsed.data;
-  if (size > 5 * 1024 * 1024) {
-    res.status(400).json({ error: "Arquivo muito grande. Limite: 5 MB" });
-    return;
-  }
+  if (size > 5 * 1024 * 1024) { res.status(400).json({ error: "Arquivo muito grande (máx. 5 MB)" }); return; }
   if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
-    res.status(400).json({ error: "Formato inválido. Use JPEG, PNG ou WebP" });
-    return;
+    res.status(400).json({ error: "Formato inválido (JPEG, PNG ou WebP)" }); return;
   }
   try {
     const uploadURL = await objectStorageService.getObjectEntityUploadURL();
     const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
-    res.json(RequestUploadUrlResponse.parse({ uploadURL, objectPath, metadata: { name, size, contentType } }));
-  } catch (error) {
+    res.json({ uploadURL, objectPath, metadata: { name, size, contentType } });
+  } catch {
     res.status(500).json({ error: "Falha ao gerar URL de upload" });
   }
 });
 
-// GET /api/inventory
-router.get("/", async (req: Request, res: Response) => {
-  const { lowStock } = req.query;
-  const products = lowStock === "true"
-    ? await db.select().from(productsTable).where(
-        sql`${productsTable.stockQuantity} <= ${productsTable.minStock}`,
-      )
-    : await db.select().from(productsTable);
-  res.json(products.map(productDto));
+// ── Categories ────────────────────────────────────────────────────────────────
+router.get("/categories", async (_req: Request, res: Response) => {
+  const cats = await db.select().from(productCategoriesTable).orderBy(productCategoriesTable.name);
+  res.json(cats);
 });
 
-// POST /api/inventory
+router.post("/categories", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  const { name, description, color } = req.body ?? {};
+  if (!name?.trim()) { res.status(400).json({ error: "name is required" }); return; }
+  try {
+    const [cat] = await db.insert(productCategoriesTable)
+      .values({ name: name.trim(), description: description ?? null, color: color ?? "#6366f1" })
+      .returning();
+    res.status(201).json(cat);
+  } catch {
+    res.status(409).json({ error: "Categoria já existe" });
+  }
+});
+
+router.put("/categories/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  const { name, description, color } = req.body ?? {};
+  const [cat] = await db.update(productCategoriesTable)
+    .set({
+      ...(name !== undefined && { name: name.trim() }),
+      ...(description !== undefined && { description }),
+      ...(color !== undefined && { color }),
+    })
+    .where(eq(productCategoriesTable.id, String(req.params['id'])))
+    .returning();
+  if (!cat) { res.status(404).json({ error: "Not found" }); return; }
+  res.json(cat);
+});
+
+router.delete("/categories/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+  await db.delete(productCategoriesTable).where(eq(productCategoriesTable.id, String(req.params['id'])));
+  res.status(204).end();
+});
+
+// ── Stats (dashboard) ─────────────────────────────────────────────────────────
+router.get("/stats", requireAuth, requireAdmin, async (_req: Request, res: Response) => {
+  const products = await db.select().from(productsTable).where(eq(productsTable.active, true));
+
+  const totalProducts = products.length;
+  const totalStockValue = products.reduce((s, p) => s + Number(p.stockQuantity) * Number(p.costPrice), 0);
+  const lowStockCount = products.filter(p => Number(p.stockQuantity) <= Number(p.minStock) && Number(p.minStock) > 0).length;
+  const noStockCount = products.filter(p => Number(p.stockQuantity) === 0).length;
+
+  // Most sold (by out/sale movements in last 30 days)
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const movements = await db
+    .select()
+    .from(productMovementsTable)
+    .where(
+      and(
+        inArray(productMovementsTable.type, ["out", "sale", "consumption"]),
+        sql`${productMovementsTable.createdAt} >= ${thirtyDaysAgo}`,
+      ) as any,
+    );
+
+  const soldMap: Record<string, number> = {};
+  for (const m of movements) {
+    soldMap[m.productId] = (soldMap[m.productId] ?? 0) + Number(m.quantity);
+  }
+  const topSold = Object.entries(soldMap)
+    .sort(([, a], [, b]) => b - a)
+    .slice(0, 5)
+    .map(([productId, quantity]) => {
+      const p = products.find(p => p.id === productId);
+      return { productId, name: p?.name ?? "—", quantity };
+    });
+
+  // Pending reservations count
+  const [pendingRes] = await db
+    .select({ count: sql<string>`COUNT(*)` })
+    .from(productReservationsTable)
+    .where(eq(productReservationsTable.status, "pending"));
+  const pendingReservations = Number(pendingRes?.count ?? 0);
+
+  res.json({ totalProducts, totalStockValue, lowStockCount, noStockCount, topSold, pendingReservations });
+});
+
+// ── Products list ─────────────────────────────────────────────────────────────
+router.get("/", async (req: Request, res: Response) => {
+  const { lowStock, noStock, active, category, forSale } = req.query;
+
+  let query = db.select().from(productsTable) as any;
+  const conditions: any[] = [];
+
+  if (lowStock === "true") conditions.push(sql`${productsTable.stockQuantity} <= ${productsTable.minStock} AND ${productsTable.minStock} > 0`);
+  if (noStock === "true") conditions.push(sql`${productsTable.stockQuantity} = 0`);
+  if (active === "true") conditions.push(eq(productsTable.active, true));
+  if (active === "false") conditions.push(eq(productsTable.active, false));
+  if (category) conditions.push(eq(productsTable.category, String(category)));
+  if (forSale === "true") conditions.push(eq(productsTable.forSale, true));
+
+  if (conditions.length > 0) query = query.where(and(...conditions));
+
+  const products = await query.orderBy(productsTable.name);
+  res.json(await Promise.all(products.map(productDto)));
+});
+
+// ── Create product ─────────────────────────────────────────────────────────────
 router.post("/", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { name, description, category, imageUrl, sku, unit, minStock, costPrice, salePrice } = req.body;
+  const { name, description, category, imageUrl, sku, unit, minStock, costPrice, salePrice, forSale } = req.body;
   if (!name || !category || !unit || minStock === undefined || costPrice === undefined) {
-    res.status(400).json({ error: "Missing required fields" });
-    return;
+    res.status(400).json({ error: "Missing required fields" }); return;
   }
   const [p] = await db.insert(productsTable).values({
-    name, description: description ?? null, category, imageUrl: imageUrl ?? null, sku, unit,
+    name, description: description ?? null, category, imageUrl: imageUrl || null,
+    sku: sku || null, unit,
     minStock: String(minStock),
     costPrice: String(costPrice),
-    salePrice: salePrice !== undefined ? String(salePrice) : null,
+    salePrice: salePrice ? String(salePrice) : null,
+    forSale: forSale ?? false,
   }).returning();
-  res.status(201).json(productDto(p!));
+  res.status(201).json(await productDto(p!));
 });
 
-// GET /api/inventory/:id
-router.get("/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+// ── Get product ────────────────────────────────────────────────────────────────
+router.get("/:id", async (req: Request, res: Response) => {
   const [p] = await db.select().from(productsTable).where(eq(productsTable.id, String(req.params['id']))).limit(1);
   if (!p) { res.status(404).json({ error: "Not found" }); return; }
-  res.json(productDto(p));
+  res.json(await productDto(p));
 });
 
-// PUT /api/inventory/:id
+// ── Update product ─────────────────────────────────────────────────────────────
 router.put("/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { name, description, category, imageUrl, sku, unit, minStock, costPrice, salePrice, active } = req.body;
+  const { name, description, category, imageUrl, sku, unit, minStock, costPrice, salePrice, active, forSale } = req.body;
   await db.update(productsTable).set({
     ...(name !== undefined && { name }),
     ...(description !== undefined && { description }),
     ...(category !== undefined && { category }),
-    ...(imageUrl !== undefined && { imageUrl }),
-    ...(sku !== undefined && { sku }),
+    ...(imageUrl !== undefined && { imageUrl: imageUrl || null }),
+    ...(sku !== undefined && { sku: sku || null }),
     ...(unit !== undefined && { unit }),
     ...(minStock !== undefined && { minStock: String(minStock) }),
     ...(costPrice !== undefined && { costPrice: String(costPrice) }),
-    ...(salePrice !== undefined && { salePrice: String(salePrice) }),
+    ...(salePrice !== undefined && { salePrice: salePrice ? String(salePrice) : null }),
     ...(active !== undefined && { active }),
+    ...(forSale !== undefined && { forSale }),
     updatedAt: new Date(),
   }).where(eq(productsTable.id, String(req.params['id'])));
   const [updated] = await db.select().from(productsTable).where(eq(productsTable.id, String(req.params['id']))).limit(1);
   if (!updated) { res.status(404).json({ error: "Not found" }); return; }
-  res.json(productDto(updated));
+  res.json(await productDto(updated));
 });
 
-// DELETE /api/inventory/:id
+// ── Delete product (soft) ──────────────────────────────────────────────────────
 router.delete("/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  await db.delete(productsTable).where(eq(productsTable.id, String(req.params['id'])));
+  await db.update(productsTable).set({ active: false, updatedAt: new Date() }).where(eq(productsTable.id, String(req.params['id'])));
   res.status(204).end();
 });
 
-// GET /api/inventory/:id/movements
-router.get("/:id/movements", requireAuth, requireAdmin, async (req: Request, res: Response) => {
+// ── Get product movements (with performer name) ────────────────────────────────
+router.get("/:id/movements", requireAuth, async (req: Request, res: Response) => {
+  const { limit: limitParam } = req.query;
+  const limit = Math.min(Number(limitParam ?? 50), 200);
   const movements = await db
     .select()
     .from(productMovementsTable)
     .where(eq(productMovementsTable.productId, String(req.params['id'])))
-    .orderBy(productMovementsTable.createdAt);
-  res.json(movements.map((m) => ({
+    .orderBy(sql`${productMovementsTable.createdAt} DESC`)
+    .limit(limit);
+
+  // Resolve performer names
+  const performerIds = [...new Set(movements.filter(m => m.performedBy).map(m => m.performedBy!))];
+  const performers = performerIds.length > 0
+    ? await db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, performerIds))
+    : [];
+
+  res.json(movements.map(m => ({
     id: m.id,
     productId: m.productId,
     type: m.type,
@@ -129,37 +247,40 @@ router.get("/:id/movements", requireAuth, requireAdmin, async (req: Request, res
     reason: m.reason,
     appointmentId: m.appointmentId ?? null,
     performedBy: m.performedBy ?? null,
+    performedByName: performers.find(p => p.id === m.performedBy)?.name ?? null,
     createdAt: m.createdAt,
   })));
 });
 
-// POST /api/inventory/:id/movements
+// ── Create movement (manual adjustment) ────────────────────────────────────────
+// Types: in | out | adjustment | sale | consumption
 router.post("/:id/movements", requireAuth, requireAdmin, async (req: Request, res: Response) => {
   const { type, quantity, reason } = req.body;
   if (!type || quantity === undefined || !reason) {
-    res.status(400).json({ error: "type, quantity, and reason are required" });
-    return;
+    res.status(400).json({ error: "type, quantity, and reason are required" }); return;
   }
 
   const [product] = await db.select().from(productsTable).where(eq(productsTable.id, String(req.params['id']))).limit(1);
   if (!product) { res.status(404).json({ error: "Not found" }); return; }
 
-  // Validate stock won't go negative on out movements
-  const newQty = type === "in"
-    ? Number(product.stockQuantity) + quantity
-    : type === "out"
-    ? Number(product.stockQuantity) - quantity
-    : quantity; // adjustment = set to value
+  const curr = Number(product.stockQuantity);
+  let newQty: number;
+  if (type === "adjustment") {
+    newQty = Number(quantity); // adjustment sets absolute value
+  } else if (["in"].includes(type)) {
+    newQty = curr + Number(quantity);
+  } else {
+    newQty = curr - Number(quantity); // out, sale, consumption
+  }
 
-  if (type === "out" && newQty < 0) {
-    res.status(400).json({ error: "Insufficient stock" });
-    return;
+  if (newQty < 0) {
+    res.status(400).json({ error: "Estoque insuficiente" }); return;
   }
 
   const [movement] = await db.insert(productMovementsTable).values({
     productId: product.id,
     type,
-    quantity: String(quantity),
+    quantity: type === "adjustment" ? String(Math.abs(newQty - curr)) : String(quantity),
     reason,
     performedBy: req.user!.id,
   }).returning();
@@ -168,15 +289,134 @@ router.post("/:id/movements", requireAuth, requireAdmin, async (req: Request, re
     .where(eq(productsTable.id, product.id));
 
   res.status(201).json({
-    id: movement!.id,
-    productId: movement!.productId,
-    type: movement!.type,
+    ...movement,
     quantity: Number(movement!.quantity),
-    reason: movement!.reason,
-    appointmentId: movement!.appointmentId ?? null,
-    performedBy: movement!.performedBy ?? null,
-    createdAt: movement!.createdAt,
+    performedByName: req.user?.name ?? null,
   });
+});
+
+// ── Create reservations for appointment ────────────────────────────────────────
+// Called after booking creation: POST /api/inventory/reserve
+// Body: { appointmentId, items: [{productId, quantity}] }
+router.post("/reserve", async (req: Request, res: Response) => {
+  const { appointmentId, items } = req.body ?? {};
+  if (!appointmentId || !Array.isArray(items) || items.length === 0) {
+    res.status(400).json({ error: "appointmentId and items[] required" }); return;
+  }
+
+  const created = [];
+  for (const item of items) {
+    const { productId, quantity } = item;
+    if (!productId || !quantity || quantity <= 0) continue;
+
+    const [product] = await db.select().from(productsTable).where(eq(productsTable.id, String(productId))).limit(1);
+    if (!product) continue;
+
+    // Check available (stock - pending reservations)
+    const [res2] = await db
+      .select({ total: sql<string>`COALESCE(SUM(${productReservationsTable.quantity}), 0)` })
+      .from(productReservationsTable)
+      .where(and(eq(productReservationsTable.productId, productId), eq(productReservationsTable.status, "pending")));
+    const reserved = Number(res2?.total ?? 0);
+    const available = Number(product.stockQuantity) - reserved;
+
+    if (available < quantity) continue; // Skip if not enough stock
+
+    const [reservation] = await db.insert(productReservationsTable).values({
+      appointmentId,
+      productId,
+      quantity: String(quantity),
+      priceAtTime: product.salePrice ?? null,
+      status: "pending",
+    }).returning();
+
+    // Log movement (reservation — stock not yet consumed)
+    await db.insert(productMovementsTable).values({
+      productId,
+      type: "reservation",
+      quantity: String(quantity),
+      reason: `Reserva para agendamento ${appointmentId}`,
+      appointmentId,
+    });
+
+    created.push(reservation);
+  }
+
+  res.status(201).json({ created: created.length, reservations: created });
+});
+
+// ── Fulfill reservations (on appointment completed) ────────────────────────────
+// Called by the appointment completion flow
+router.post("/fulfill/:appointmentId", requireAuth, async (req: Request, res: Response) => {
+  const appointmentId = String(req.params['appointmentId']);
+
+  const pending = await db
+    .select()
+    .from(productReservationsTable)
+    .where(and(eq(productReservationsTable.appointmentId, appointmentId), eq(productReservationsTable.status, "pending")));
+
+  for (const reservation of pending) {
+    const [product] = await db.select().from(productsTable).where(eq(productsTable.id, reservation.productId)).limit(1);
+    if (!product) continue;
+
+    const newQty = Math.max(0, Number(product.stockQuantity) - Number(reservation.quantity));
+
+    await db.update(productsTable).set({ stockQuantity: String(newQty), updatedAt: new Date() }).where(eq(productsTable.id, product.id));
+    await db.update(productReservationsTable).set({ status: "fulfilled", updatedAt: new Date() }).where(eq(productReservationsTable.id, reservation.id));
+    await db.insert(productMovementsTable).values({
+      productId: product.id,
+      type: "reservation_fulfilled",
+      quantity: String(reservation.quantity),
+      reason: `Retirada — agendamento ${appointmentId}`,
+      appointmentId,
+      performedBy: req.user!.id,
+    });
+  }
+
+  res.json({ fulfilled: pending.length });
+});
+
+// ── Cancel reservations (on appointment cancelled) ─────────────────────────────
+router.post("/cancel-reservations/:appointmentId", async (req: Request, res: Response) => {
+  const appointmentId = String(req.params['appointmentId']);
+
+  const pending = await db
+    .select()
+    .from(productReservationsTable)
+    .where(and(eq(productReservationsTable.appointmentId, appointmentId), eq(productReservationsTable.status, "pending")));
+
+  for (const reservation of pending) {
+    await db.update(productReservationsTable).set({ status: "cancelled", updatedAt: new Date() }).where(eq(productReservationsTable.id, reservation.id));
+    await db.insert(productMovementsTable).values({
+      productId: reservation.productId,
+      type: "reservation_cancelled",
+      quantity: String(reservation.quantity),
+      reason: `Reserva cancelada — agendamento ${appointmentId}`,
+      appointmentId,
+    });
+  }
+
+  res.json({ cancelled: pending.length });
+});
+
+// ── List reservations for appointment ─────────────────────────────────────────
+router.get("/reservations/:appointmentId", requireAuth, async (req: Request, res: Response) => {
+  const reservations = await db
+    .select()
+    .from(productReservationsTable)
+    .where(eq(productReservationsTable.appointmentId, String(req.params['appointmentId'])));
+
+  const enriched = await Promise.all(reservations.map(async r => {
+    const [p] = await db.select().from(productsTable).where(eq(productsTable.id, r.productId)).limit(1);
+    return {
+      ...r,
+      quantity: Number(r.quantity),
+      priceAtTime: r.priceAtTime ? Number(r.priceAtTime) : null,
+      product: p ? { id: p.id, name: p.name, imageUrl: p.imageUrl, unit: p.unit } : null,
+    };
+  }));
+
+  res.json(enriched);
 });
 
 export default router;

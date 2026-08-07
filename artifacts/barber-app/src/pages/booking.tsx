@@ -22,6 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import {
   Loader2, Scissors, User, Calendar, CheckCircle2, ChevronLeft,
   ChevronRight, Clock, Paintbrush, CreditCard, Banknote, QrCode,
+  ShoppingBag, Plus, Minus, Package,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -125,8 +126,22 @@ export default function BookingPage() {
   const [guestPhone, setGuestPhone] = useState('');
   const [guestEmail, setGuestEmail] = useState('');
   const [notes, setNotes] = useState('');
+  const [productQtys, setProductQtys] = useState<Record<string, number>>({});
 
   const createAppointment = useCreateAppointment();
+
+  // Fetch products available for client reservation
+  const { data: saleProducts = [] } = useQuery<{ id: string; name: string; imageUrl: string | null; salePrice: number; unit: string; availableQuantity: number; category: string }[]>({
+    queryKey: ['booking-products'],
+    queryFn: () => customFetch('/api/inventory?forSale=true&active=true'),
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const reservationItems = Object.entries(productQtys).filter(([, q]) => q > 0);
+  const reservationTotal = reservationItems.reduce((s, [id, q]) => {
+    const p = saleProducts.find(p => p.id === id);
+    return s + (p?.salePrice ?? 0) * q;
+  }, 0);
 
   const professionalsQuery = useListProfessionals(
     { active: true },
@@ -195,7 +210,7 @@ export default function BookingPage() {
     const guestNote = isAuthenticated ? notes : `Convidado: ${guestName} | Tel: ${guestPhone} | Email: ${guestEmail}${notes ? `\nObs: ${notes}` : ''}`;
 
     try {
-      await createAppointment.mutateAsync({
+      const appt = await createAppointment.mutateAsync({
         data: {
           professionalId: selectedProfessionalId,
           scheduledAt: scheduledAt.toISOString(),
@@ -204,6 +219,18 @@ export default function BookingPage() {
           notes: guestNote || undefined,
         },
       });
+
+      // Submit product reservations (best-effort)
+      const items = Object.entries(productQtys).filter(([, q]) => q > 0).map(([productId, quantity]) => ({ productId, quantity }));
+      if (items.length > 0 && (appt as any)?.id) {
+        try {
+          await customFetch('/api/inventory/reserve', {
+            method: 'POST',
+            body: JSON.stringify({ appointmentId: (appt as any).id, items }),
+          });
+        } catch (_) { /* best-effort — reservation failure doesn't block booking */ }
+      }
+
       queryClient.invalidateQueries({ queryKey: ['appointments'] });
       go(5);
     } catch (err: any) {
@@ -535,6 +562,55 @@ export default function BookingPage() {
                     </div>
                   </CardContent>
                 </Card>
+
+                {/* Product Reservation — optional */}
+                {saleProducts.length > 0 && (
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2">
+                      <ShoppingBag className="h-3.5 w-3.5" /> Produtos para retirada <span className="font-normal text-muted-foreground/60 normal-case tracking-normal">(opcional)</span>
+                    </h3>
+                    <div className="space-y-2">
+                      {saleProducts.map(p => {
+                        const qty = productQtys[p.id] ?? 0;
+                        const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+                        return (
+                          <div key={p.id} className={cn('flex items-center gap-3 p-3 rounded-xl border-2 transition-all', qty > 0 ? 'border-primary bg-primary/5' : 'border-border bg-card')}>
+                            {p.imageUrl
+                              ? <img src={p.imageUrl} alt={p.name} className="h-10 w-10 rounded-lg object-cover shrink-0" />
+                              : <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center shrink-0"><Package className="h-4 w-4 text-muted-foreground/40" /></div>}
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-semibold truncate">{p.name}</p>
+                              <p className="text-xs text-primary">{fmt(p.salePrice)}/{p.unit}</p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setProductQtys(q => ({ ...q, [p.id]: Math.max(0, (q[p.id] ?? 0) - 1) }))}
+                                disabled={!qty}
+                                className={cn('h-7 w-7 rounded-full border-2 flex items-center justify-center transition-all', qty > 0 ? 'border-primary text-primary hover:bg-primary hover:text-primary-foreground' : 'border-muted text-muted-foreground/40 cursor-not-allowed')}
+                              ><Minus className="h-3 w-3" /></button>
+                              <span className="text-sm font-bold w-5 text-center">{qty}</span>
+                              <button
+                                type="button"
+                                onClick={() => setProductQtys(q => ({ ...q, [p.id]: Math.min(p.availableQuantity, (q[p.id] ?? 0) + 1) }))}
+                                disabled={qty >= p.availableQuantity}
+                                className="h-7 w-7 rounded-full border-2 border-primary text-primary flex items-center justify-center hover:bg-primary hover:text-primary-foreground transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                              ><Plus className="h-3 w-3" /></button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {reservationItems.length > 0 && (
+                      <div className="mt-3 p-3 bg-primary/5 border border-primary/20 rounded-xl">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">{reservationItems.length} produto{reservationItems.length !== 1 ? 's' : ''} reservado{reservationItems.length !== 1 ? 's' : ''}</span>
+                          <span className="font-bold text-primary">{reservationTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Payment */}
                 <div>
