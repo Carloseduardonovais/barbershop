@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 export interface AuthUser {
   id: string;
   role: string;
+  name?: string;
 }
 
 declare global {

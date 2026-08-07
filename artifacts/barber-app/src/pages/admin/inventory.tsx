@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { customFetch } from '@workspace/api-client-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -277,7 +277,7 @@ export default function AdminEstoque() {
 
   const saveCategory = useMutation({
     mutationFn: (body: any) => customFetch('/api/inventory/categories', { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess: () => { toast({ title: 'Categoria criada' }); setCatDialog(false); setCatForm({ name: '', description: '', color: '#6366f1' }); qc.invalidateQueries({ queryKey: ['categories'] }); },
+    onSuccess: () => { toast({ title: 'Categoria criada' }); setCatDialog(false); setCatForm({ name: '', description: '', color: '#6366f1', scope: 'product', active: true, sortOrder: '0' }); qc.invalidateQueries({ queryKey: ['categories'] }); },
     onError: (e: any) => toast({ variant: 'destructive', title: 'Erro', description: e.message }),
   });
 
@@ -407,8 +407,8 @@ export default function AdminEstoque() {
                     {filtered.map(p => {
                       const expanded = expandedId === p.id;
                       return (
-                        <>
-                          <tr key={p.id} className={cn('border-b border-border last:border-0 hover:bg-muted/20 transition-colors', !p.active && 'opacity-50')}>
+                        <React.Fragment key={p.id}>
+                          <tr className={cn('border-b border-border last:border-0 hover:bg-muted/20 transition-colors', !p.active && 'opacity-50')}>
                             {/* Expand toggle */}
                             <td className="px-4 py-3">
                               <button onClick={() => setExpandedId(expanded ? null : p.id)}
@@ -460,7 +460,7 @@ export default function AdminEstoque() {
                               </td>
                             </tr>
                           )}
-                        </>
+                        </React.Fragment>
                       );
                     })}
                     {filtered.length === 0 && (
@@ -480,7 +480,7 @@ export default function AdminEstoque() {
         <TabsContent value="categories" className="mt-4">
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm text-muted-foreground">{categories.length} categori{categories.length !== 1 ? 'as' : 'a'} cadastrada{categories.length !== 1 ? 's' : ''}</p>
-            <Button size="sm" onClick={() => { setCatForm({ name: '', description: '', color: '#6366f1' }); setCatDialog(true); }}>
+            <Button size="sm" onClick={() => { setCatForm({ name: '', description: '', color: '#6366f1', scope: 'product', active: true, sortOrder: '0' }); setCatDialog(true); }}>
               <Plus className="h-4 w-4 mr-2" /> Nova Categoria
             </Button>
           </div>

@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { customFetch, useListProducts } from '@workspace/api-client-react';
+import { customFetch } from '@workspace/api-client-react';
 import { format, parseISO, differenceInMinutes, isPast } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { ptBR } from 'date-fns/locale';
@@ -86,8 +86,7 @@ function FinalizeModal({
   const [selectedProducts, setSelectedProducts] = useState<{ productId: string; productName: string; quantity: number }[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const { data: productsData } = useListProducts({ limit: 100, active: true });
-  const products = productsData?.data ?? (productsData as any) ?? [];
+  const { data: products = [] } = useQuery<{ id: string; name: string; unit: string; salePrice: number | null; availableQuantity: number; type?: string }[]>({ queryKey: ['products-completion'], queryFn: () => customFetch('/api/inventory?active=true&forSale=true') });
 
   const addProduct = (productId: string, productName: string) => {
     setSelectedProducts(prev => {

@@ -3,3 +3,4 @@
 - [BarberHub seed](barberhub-seed.md) — seed script at artifacts/api-server/src/seed.ts; build with esbuild then run dist/seed.mjs
 - [api-client-react composite build](api-client-react-build.md) — uses composite:true with outDir dist; must run `pnpm exec tsc -p tsconfig.json` after changing src/index.ts or barber-app typecheck will fail
 - [Inventory module decisions](inventory-module.md) — type field on products (product/food/beverage/etc); categories have scope/active/sortOrder; food excluded from booking picker
+- [Stabilization sprint outcomes](stabilization-sprint.md) — lib/db build, seed deletion order, API response shapes, Playwright limitation, ESLint config, React.Fragment key pattern

@@ -13,13 +13,16 @@ import multer from "multer";
 const router = Router();
 const objectStorageService = new ObjectStorageService();
 
-// Store file in memory (files are small images, max 8 MB)
+// Allowed MIME types — explicit allowlist (not just "image/*" prefix)
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 },
+  limits: { fileSize: MAX_FILE_SIZE },
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) cb(null, true);
-    else cb(new Error("Only image files are allowed"));
+    if (ALLOWED_MIME_TYPES.has(file.mimetype)) cb(null, true);
+    else cb(new Error("Formato inválido. Permitidos: JPEG, PNG, WebP, GIF"));
   },
 });
 

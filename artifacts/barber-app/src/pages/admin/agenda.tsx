@@ -254,8 +254,7 @@ function AgendaFinalizeModal({
   const [amount, setAmount] = useState(Number(appointment.totalPrice));
   const [selectedProducts, setSelectedProducts] = useState<{ productId: string; productName: string; quantity: number }[]>([]);
   const [saving, setSaving] = useState(false);
-  const { data: productsData } = useListProducts({ limit: 100, active: true });
-  const products = productsData?.data ?? (productsData as any) ?? [];
+  const { data: products = [] } = useQuery<{ id: string; name: string; unit: string; salePrice: number | null; availableQuantity: number; type?: string }[]>({ queryKey: ['products-completion'], queryFn: () => customFetch('/api/inventory?active=true&forSale=true') });
 
   const addProduct = (productId: string, productName: string) => {
     setSelectedProducts(prev => {
