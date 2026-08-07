@@ -40,7 +40,7 @@ async function buildApptDto(appt: typeof appointmentsTable.$inferSelect) {
     const [c] = await db.select().from(clientsTable).where(eq(clientsTable.id, appt.clientId)).limit(1);
     if (c) {
       const [cUser] = await db.select().from(usersTable).where(eq(usersTable.id, c.userId)).limit(1);
-      client = { id: c.id, userId: c.userId, name: cUser?.name ?? "", email: cUser?.email ?? "", phone: cUser?.phone ?? "", avatarUrl: cUser?.avatarUrl ?? null, birthDate: c.birthDate ?? null, notes: c.notes ?? null, totalVisits: c.totalVisits, lastVisitAt: c.lastVisitAt ?? null, createdAt: c.createdAt };
+      client = { id: c.id, userId: c.userId, name: cUser?.name ?? "", email: cUser?.email ?? "", phone: cUser?.phone ?? "", avatarUrl: cUser?.avatarUrl ?? null, birthDate: c.birthDate ?? null, notes: c.notes ?? null, privateNotes: c.privateNotes ?? null, whatsapp: c.whatsapp ?? null, totalVisits: c.totalVisits, lastVisitAt: c.lastVisitAt ?? null, createdAt: c.createdAt };
     }
   }
 
@@ -250,21 +250,36 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
   const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, String(req.params['id']))).limit(1);
   if (!appt) { res.status(404).json({ error: "Not found" }); return; }
 
-  const ALLOWED_STATUSES = ["pending", "confirmed", "in_progress", "completed", "no_show"];
+  const ALLOWED_STATUSES = ["pending", "confirmed", "arrived", "in_progress", "completed", "no_show"];
   if (status && !ALLOWED_STATUSES.includes(status)) {
     res.status(400).json({ error: "Invalid status" }); return;
   }
 
+  // Optional rescheduling: accept scheduledAt + endsAt
+  const { scheduledAt, endsAt } = req.body;
+
   await db.update(appointmentsTable).set({
     ...(status && { status }),
     ...(notes !== undefined && { notes }),
+    ...(scheduledAt && { scheduledAt: new Date(scheduledAt) }),
+    ...(endsAt && { endsAt: new Date(endsAt) }),
     updatedAt: new Date(),
   }).where(eq(appointmentsTable.id, appt.id));
 
-  // Update client visit count on completion
-  if (status === "completed" && appt.clientId) {
+  // Update client stats on completion (only if transitioning TO completed)
+  if (status === "completed" && appt.status !== "completed" && appt.clientId) {
+    // Compute totalSpent from all payments for this client
+    const allPayments = await db.select({ amount: paymentsTable.amount })
+      .from(paymentsTable)
+      .innerJoin(appointmentsTable, eq(paymentsTable.appointmentId, appointmentsTable.id))
+      .where(eq(appointmentsTable.clientId, appt.clientId));
+    const currentTotal = allPayments.reduce((s, p) => s + Number(p.amount), 0);
+    const thisAmount = Number(appt.totalPrice);
+    const newTotal = currentTotal + thisAmount;
+    const [clientRec] = await db.select().from(clientsTable).where(eq(clientsTable.id, appt.clientId)).limit(1);
+    const newVisits = (clientRec?.totalVisits ?? 0) + 1;
     await db.update(clientsTable).set({
-      totalVisits: sql`${clientsTable.totalVisits} + 1`,
+      totalVisits: newVisits,
       lastVisitAt: new Date(),
       updatedAt: new Date(),
     }).where(eq(clientsTable.id, appt.clientId));

@@ -8,6 +8,7 @@ import { servicesTable } from "./services";
 export const appointmentStatusEnum = pgEnum("appointment_status", [
   "pending",
   "confirmed",
+  "arrived",
   "in_progress",
   "completed",
   "cancelled",
