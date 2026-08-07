@@ -16,5 +16,7 @@ export interface User {
   active: boolean;
   /** @nullable */
   avatarUrl?: string | null;
+  /** Set to true on first login — user must change password before accessing admin */
+  mustChangePassword?: boolean;
   createdAt: Date;
 }

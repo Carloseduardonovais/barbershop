@@ -5,8 +5,21 @@ import { usersTable, refreshTokensTable } from "@workspace/db";
 import { eq, and, gt, sql } from "drizzle-orm";
 import { logger } from "../lib/logger";
 
-const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET ?? "barberhub-access-secret-change-in-prod";
-const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET ?? "barberhub-refresh-secret-change-in-prod";
+const DEFAULT_ACCESS_SECRET = "barberhub-access-secret-change-in-prod";
+const DEFAULT_REFRESH_SECRET = "barberhub-refresh-secret-change-in-prod";
+
+const ACCESS_SECRET = process.env.JWT_ACCESS_SECRET ?? DEFAULT_ACCESS_SECRET;
+const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET ?? DEFAULT_REFRESH_SECRET;
+
+if (process.env.NODE_ENV === "production") {
+  if (ACCESS_SECRET === DEFAULT_ACCESS_SECRET || REFRESH_SECRET === DEFAULT_REFRESH_SECRET) {
+    // Log but do not throw — let the app start, but make the misconfiguration visible
+    console.error(
+      "[SECURITY] JWT_ACCESS_SECRET / JWT_REFRESH_SECRET are using default values in production. " +
+      "Set strong secrets via environment variables immediately.",
+    );
+  }
+}
 const ACCESS_EXPIRES = "15m";
 const REFRESH_EXPIRES = "7d";
 
@@ -24,7 +37,8 @@ export function signAccessToken(userId: string, role: string): string {
 }
 
 export function signRefreshToken(userId: string, role: string): string {
-  return jwt.sign({ sub: userId, role } as TokenPayload, REFRESH_SECRET, {
+  // jti (JWT ID) ensures uniqueness even when two tokens are issued in the same second
+  return jwt.sign({ sub: userId, role, jti: crypto.randomUUID() } as TokenPayload, REFRESH_SECRET, {
     expiresIn: REFRESH_EXPIRES,
   });
 }

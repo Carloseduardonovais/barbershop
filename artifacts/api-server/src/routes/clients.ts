@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { usersTable, clientsTable, appointmentsTable, appointmentServicesTable } from "@workspace/db";
-import { eq, ilike, or, sql, desc, and, gte, lt, isNotNull, lte } from "drizzle-orm";
+import { eq, ilike, or, sql, desc, and, gte, lt, isNotNull, lte, inArray } from "drizzle-orm";
 import { requireAuth, requireAdmin } from "../middlewares/auth";
 
 const router = Router();
@@ -143,7 +143,7 @@ router.get("/:id/profile", requireAuth, requireAdmin, async (req: Request, res: 
   const appointmentIds = appointments.map((a) => a.id);
   const allServices = appointmentIds.length
     ? await db.select().from(appointmentServicesTable).where(
-        sql`${appointmentServicesTable.appointmentId} = ANY(${sql.raw(`ARRAY[${appointmentIds.map((id) => `'${id}'`).join(",")}]::text[]`)})`,
+        inArray(appointmentServicesTable.appointmentId, appointmentIds),
       )
     : [];
 

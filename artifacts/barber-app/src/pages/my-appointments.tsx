@@ -1,14 +1,13 @@
-import { useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useListAppointments, getListAppointmentsQueryKey, useCancelAppointment, Appointment } from '@workspace/api-client-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
-import { Calendar, Clock, MapPin, Scissors, XCircle, Loader2 } from 'lucide-react';
+import { Calendar, Clock, Scissors, XCircle, Loader2 } from 'lucide-react';
 import { Link } from 'wouter';
 import {
   AlertDialog,

@@ -10,6 +10,7 @@
     "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=/home/runner/.cache/ms-playwright playwright test",
     "test:e2e:ui": "PLAYWRIGHT_BROWSERS_PATH=/home/runner/.cache/ms-playwright playwright test --reporter=list",
     "test:api": "node e2e/api-tests.mjs",
+    "simulate": "node e2e/simulation.mjs",
     "typecheck:all": "pnpm --filter @workspace/barber-app exec tsc --noEmit && pnpm --filter @workspace/api-server exec tsc --build --noEmit && echo TypeScript OK"
   },
   "private": true,

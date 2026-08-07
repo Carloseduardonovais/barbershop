@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
-import { Scissors, LogIn, Calendar, LogOut, Menu, User } from 'lucide-react';
+import { Scissors, LogOut, Menu, X, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme-toggle';
 import {
@@ -15,22 +15,54 @@ import {
 export function PublicLayout({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, logout } = useAuth();
   const [location] = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Close on Escape
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileMenuOpen(false); };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, [mobileMenuOpen]);
+
+  // Prevent background scroll
+  useEffect(() => {
+    document.body.style.overflow = mobileMenuOpen ? 'hidden' : '';
+    return () => { document.body.style.overflow = ''; };
+  }, [mobileMenuOpen]);
+
+  // Close mobile menu on route change
+  useEffect(() => { setMobileMenuOpen(false); }, [location]);
+
+  const navLinks = [
+    { href: '/', label: 'Início' },
+    { href: '/#services', label: 'Serviços' },
+    { href: '/#professionals', label: 'Profissionais' },
+  ];
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="container flex h-16 items-center justify-between mx-auto px-4">
-          <Link href="/" className="flex items-center gap-2 text-primary group">
-            <img src="/logo.jpg" alt="Logo" className="h-10 w-10 rounded-sm object-cover" />
+          <Link href="/" className="flex items-center gap-2 text-primary">
+            <img src="/logo.jpg" alt="Logo Mk Barbershop" className="h-10 w-10 rounded-sm object-cover" />
             <span className="font-serif text-xl font-bold text-foreground">Mk Barbershop Unissex</span>
           </Link>
 
-          <div className="flex items-center gap-4">
-            <div className="hidden md:flex items-center gap-6 text-sm font-medium mr-4">
-              <Link href="/" className="text-muted-foreground hover:text-primary transition-colors">Início</Link>
-              <Link href="/#services" className="text-muted-foreground hover:text-primary transition-colors">Serviços</Link>
-              <Link href="/#professionals" className="text-muted-foreground hover:text-primary transition-colors">Profissionais</Link>
-            </div>
+          <div className="flex items-center gap-3">
+            {/* Desktop nav */}
+            <nav className="hidden md:flex items-center gap-6 text-sm font-medium mr-4" aria-label="Navegação principal">
+              {navLinks.map(l => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  className="text-muted-foreground hover:text-primary transition-colors"
+                  aria-current={location === l.href ? 'page' : undefined}
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </nav>
 
             <Button asChild variant="default" className="hidden sm:flex font-semibold shadow-md">
               <Link href="/booking">Agendar Agora</Link>
@@ -39,8 +71,12 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
             {isAuthenticated ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" className="relative h-10 w-10 rounded-full border border-border">
-                    <User className="h-5 w-5" />
+                  <Button
+                    variant="ghost"
+                    className="relative h-10 w-10 rounded-full border border-border"
+                    aria-label={`Conta de ${user?.name ?? 'usuário'}`}
+                  >
+                    <User className="h-5 w-5" aria-hidden="true" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="w-56" align="end" forceMount>
@@ -67,8 +103,11 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-destructive focus:text-destructive cursor-pointer" onClick={() => logout()}>
-                    <LogOut className="mr-2 h-4 w-4" />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive cursor-pointer"
+                    onClick={() => logout()}
+                  >
+                    <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
                     <span>Sair</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -80,13 +119,57 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
             )}
 
             <ThemeToggle />
-            <Button variant="ghost" size="icon" className="md:hidden">
-              <Menu className="h-5 w-5" />
+
+            {/* Mobile menu button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="public-mobile-menu"
+              onClick={() => setMobileMenuOpen(v => !v)}
+            >
+              {mobileMenuOpen
+                ? <X className="h-5 w-5" aria-hidden="true" />
+                : <Menu className="h-5 w-5" aria-hidden="true" />}
             </Button>
           </div>
         </div>
+
+        {/* Mobile Dropdown Menu */}
+        {mobileMenuOpen && (
+          <nav
+            id="public-mobile-menu"
+            aria-label="Menu mobile"
+            className="md:hidden border-t border-border bg-background"
+          >
+            <div className="container mx-auto px-4 py-4 flex flex-col gap-2">
+              {navLinks.map(l => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  className="py-2 text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+                  aria-current={location === l.href ? 'page' : undefined}
+                >
+                  {l.label}
+                </Link>
+              ))}
+              <div className="pt-2 border-t border-border flex flex-col gap-2">
+                <Button asChild variant="default" className="w-full">
+                  <Link href="/booking">Agendar Agora</Link>
+                </Button>
+                {!isAuthenticated && (
+                  <Button asChild variant="outline" className="w-full">
+                    <Link href="/login">Entrar</Link>
+                  </Button>
+                )}
+              </div>
+            </div>
+          </nav>
+        )}
       </header>
-      
+
       <main className="flex-1">
         {children}
       </main>
@@ -95,7 +178,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
         <div className="container mx-auto px-4 grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-4">
             <Link href="/" className="flex items-center gap-2 text-primary">
-              <Scissors className="h-5 w-5" />
+              <Scissors className="h-5 w-5" aria-hidden="true" />
               <span className="font-serif text-xl font-bold text-foreground">Mk Barbershop Unissex</span>
             </Link>
             <p className="text-sm text-muted-foreground">

@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { z } from "zod";
 import { db } from "@workspace/db";
 import { usersTable, clientsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -16,6 +17,31 @@ import { requireAuth } from "../middlewares/auth";
 
 const router = Router();
 
+// ── Zod schemas ───────────────────────────────────────────────────────────────
+
+const RegisterSchema = z.object({
+  name:     z.string().min(2, "Nome muito curto").max(100),
+  email:    z.string().email("Email inválido"),
+  phone:    z.string().min(8, "Telefone inválido").max(20),
+  password: z.string().min(6, "Senha deve ter pelo menos 6 caracteres").max(128),
+});
+
+const LoginSchema = z.object({
+  email:    z.string().email("Email inválido"),
+  password: z.string().min(1, "Senha obrigatória"),
+});
+
+const ChangePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Senha atual obrigatória"),
+  newPassword:     z.string().min(6, "Nova senha deve ter pelo menos 6 caracteres").max(128),
+});
+
+const RefreshSchema = z.object({
+  refreshToken: z.string().min(1, "refreshToken obrigatório"),
+});
+
+// ── DTO ───────────────────────────────────────────────────────────────────────
+
 function userToDto(u: typeof usersTable.$inferSelect) {
   return {
     id: u.id,
@@ -30,24 +56,40 @@ function userToDto(u: typeof usersTable.$inferSelect) {
   };
 }
 
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+/** Validate body against a Zod schema; sends 400 and returns null on failure. */
+function validateBody<T>(
+  schema: z.ZodType<T>,
+  body: unknown,
+  res: Response,
+): T | null {
+  const result = schema.safeParse(body);
+  if (!result.success) {
+    const messages = result.error.issues.map((i) => i.message).join("; ");
+    res.status(400).json({ error: messages });
+    return null;
+  }
+  return result.data;
+}
+
+// ── Routes ────────────────────────────────────────────────────────────────────
+
 // POST /api/auth/register
 router.post("/register", async (req: Request, res: Response) => {
-  const { name, email, password, phone } = req.body;
-  if (!name || !email || !password || !phone) {
-    res.status(400).json({ error: "All fields are required" });
-    return;
-  }
+  const data = validateBody(RegisterSchema, req.body, res);
+  if (!data) return;
 
-  const existing = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+  const existing = await db.select().from(usersTable).where(eq(usersTable.email, data.email)).limit(1);
   if (existing.length > 0) {
     res.status(409).json({ error: "Email already in use" });
     return;
   }
 
-  const passwordHash = await hashPassword(password);
+  const passwordHash = await hashPassword(data.password);
   const [user] = await db
     .insert(usersTable)
-    .values({ name, email, passwordHash, phone, role: "client" })
+    .values({ name: data.name, email: data.email, passwordHash, phone: data.phone, role: "client" })
     .returning();
 
   if (!user) { res.status(500).json({ error: "Failed to create user" }); return; }
@@ -64,19 +106,16 @@ router.post("/register", async (req: Request, res: Response) => {
 
 // POST /api/auth/login
 router.post("/login", async (req: Request, res: Response) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    res.status(400).json({ error: "Email and password required" });
-    return;
-  }
+  const data = validateBody(LoginSchema, req.body, res);
+  if (!data) return;
 
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, email)).limit(1);
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, data.email)).limit(1);
   if (!user || !user.active) {
     res.status(401).json({ error: "Invalid credentials" });
     return;
   }
 
-  const valid = await comparePassword(password, user.passwordHash);
+  const valid = await comparePassword(data.password, user.passwordHash);
   if (!valid) {
     res.status(401).json({ error: "Invalid credentials" });
     return;
@@ -91,26 +130,19 @@ router.post("/login", async (req: Request, res: Response) => {
 
 // POST /api/auth/change-password — authenticated; clears mustChangePassword flag
 router.post("/change-password", requireAuth, async (req: Request, res: Response) => {
-  const { currentPassword, newPassword } = req.body;
-  if (!currentPassword || !newPassword) {
-    res.status(400).json({ error: "currentPassword and newPassword are required" });
-    return;
-  }
-  if (newPassword.length < 6) {
-    res.status(400).json({ error: "New password must be at least 6 characters" });
-    return;
-  }
+  const data = validateBody(ChangePasswordSchema, req.body, res);
+  if (!data) return;
 
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.user!.id)).limit(1);
   if (!user) { res.status(404).json({ error: "User not found" }); return; }
 
-  const valid = await comparePassword(currentPassword, user.passwordHash);
+  const valid = await comparePassword(data.currentPassword, user.passwordHash);
   if (!valid) {
     res.status(401).json({ error: "Senha atual incorreta" });
     return;
   }
 
-  const passwordHash = await hashPassword(newPassword);
+  const passwordHash = await hashPassword(data.newPassword);
   const [updated] = await db
     .update(usersTable)
     .set({ passwordHash, mustChangePassword: false, updatedAt: new Date() } as any)
@@ -122,17 +154,17 @@ router.post("/change-password", requireAuth, async (req: Request, res: Response)
 
 // POST /api/auth/refresh
 router.post("/refresh", async (req: Request, res: Response) => {
-  const { refreshToken } = req.body;
-  if (!refreshToken) { res.status(400).json({ error: "refreshToken required" }); return; }
+  const data = validateBody(RefreshSchema, req.body, res);
+  if (!data) return;
 
-  const isValid = await validateRefreshToken(refreshToken);
+  const isValid = await validateRefreshToken(data.refreshToken);
   if (!isValid) { res.status(401).json({ error: "Invalid or expired refresh token" }); return; }
 
   let payload;
-  try { payload = verifyRefreshToken(refreshToken); }
+  try { payload = verifyRefreshToken(data.refreshToken); }
   catch { res.status(401).json({ error: "Invalid token" }); return; }
 
-  await revokeRefreshToken(refreshToken);
+  await revokeRefreshToken(data.refreshToken);
   const [user] = await db.select().from(usersTable).where(eq(usersTable.id, payload.sub)).limit(1);
   if (!user || !user.active) { res.status(401).json({ error: "User not found" }); return; }
 

@@ -33,7 +33,6 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { useListProducts } from '@workspace/api-client-react';
 import {
   ChevronLeft, ChevronRight, Plus, Loader2, User, Clock, Calendar,
   CheckCircle2, XCircle, PlayCircle, RotateCcw, Phone, MessageCircle,

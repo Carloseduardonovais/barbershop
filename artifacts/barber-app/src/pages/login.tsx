@@ -9,11 +9,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Eye, EyeOff } from 'lucide-react';
 
 const loginSchema = z.object({
   email: z.string().email('Email inválido'),
-  password: z.string().min(6, 'A senha deve ter no mínimo 6 caracteres'),
+  password: z.string().min(1, 'A senha é obrigatória'),
 });
 
 export default function LoginPage() {
@@ -21,6 +21,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
@@ -32,15 +33,21 @@ export default function LoginPage() {
     try {
       const res = await login(data);
       toast({ title: 'Bem-vindo de volta!' });
-      
-      if (res.user.role === 'admin') setLocation('/admin');
-      else if (res.user.role === 'professional') setLocation('/professional');
-      else setLocation('/my-appointments');
-    } catch (error: any) {
+
+      // mustChangePassword redirect is handled automatically by useAuth's useEffect.
+      // Here we just route by role for the normal case.
+      if (res.user.role === 'admin') {
+        setLocation('/admin');
+      } else if (res.user.role === 'professional') {
+        setLocation('/professional');
+      } else {
+        setLocation('/my-appointments');
+      }
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Erro ao fazer login',
-        description: error.message || 'Credenciais inválidas.',
+        description: (error as Error).message || 'Credenciais inválidas.',
       });
     } finally {
       setIsSubmitting(false);
@@ -49,43 +56,60 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4">
-      <Card className="w-full max-w-md">
+      <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="text-2xl font-serif">Acesse sua conta</CardTitle>
           <CardDescription>
             Entre com seu email e senha para continuar
           </CardDescription>
         </CardHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input 
-                id="email" 
-                type="email" 
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
                 placeholder="nome@exemplo.com"
                 {...form.register('email')}
+                aria-invalid={!!form.formState.errors.email}
+                aria-describedby={form.formState.errors.email ? 'email-error' : undefined}
                 className={form.formState.errors.email ? 'border-destructive' : ''}
               />
               {form.formState.errors.email && (
-                <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+                <p id="email-error" role="alert" className="text-sm text-destructive">
+                  {form.formState.errors.email.message}
+                </p>
               )}
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Senha</Label>
-                <Link href="/forgot-password" className="text-xs text-primary hover:underline">
-                  Esqueceu a senha?
-                </Link>
               </div>
-              <Input 
-                id="password" 
-                type="password" 
-                {...form.register('password')}
-                className={form.formState.errors.password ? 'border-destructive' : ''}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  {...form.register('password')}
+                  aria-invalid={!!form.formState.errors.password}
+                  aria-describedby={form.formState.errors.password ? 'password-error' : undefined}
+                  className={`pr-10 ${form.formState.errors.password ? 'border-destructive' : ''}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {form.formState.errors.password && (
-                <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+                <p id="password-error" role="alert" className="text-sm text-destructive">
+                  {form.formState.errors.password.message}
+                </p>
               )}
             </div>
           </CardContent>

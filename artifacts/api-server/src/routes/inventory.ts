@@ -322,7 +322,7 @@ router.post("/:id/movements", requireAuth, requireAdmin, async (req: Request, re
 // ── Create reservations for appointment ────────────────────────────────────────
 // Called after booking creation: POST /api/inventory/reserve
 // Body: { appointmentId, items: [{productId, quantity}] }
-router.post("/reserve", async (req: Request, res: Response) => {
+router.post("/reserve", requireAuth, async (req: Request, res: Response) => {
   const { appointmentId, items } = req.body ?? {};
   if (!appointmentId || !Array.isArray(items) || items.length === 0) {
     res.status(400).json({ error: "appointmentId and items[] required" }); return;

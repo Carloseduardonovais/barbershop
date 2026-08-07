@@ -1,0 +1,203 @@
+Excelente trabalho.
+
+O sistema atingiu um nível de maturidade muito bom.
+
+A partir deste momento, não quero adicionar novas funcionalidades.
+
+Quero iniciar a Sprint RC1 (Release Candidate 1).
+
+O objetivo é preparar o sistema para ser utilizado por uma barbearia real.
+
+Esta Sprint será focada exclusivamente em qualidade, estabilidade, usabilidade, segurança e performance.
+
+Não implemente novas funcionalidades.
+
+Quero revisar e melhorar tudo o que já foi desenvolvido.
+
+==========================================
+1. EXPERIÊNCIA DO USUÁRIO (UX)
+==========================================
+
+Revise todas as telas do sistema.
+
+Verifique:
+
+- fluxo de navegação
+- quantidade de cliques
+- mensagens exibidas
+- validações
+- feedback visual
+- animações
+- telas vazias
+- loading
+- estados de erro
+- estados de sucesso
+
+Quero uma experiência moderna, rápida e intuitiva.
+
+Sempre que identificar algo confuso, proponha melhorias.
+
+==========================================
+2. DESIGN SYSTEM
+==========================================
+
+Faça uma auditoria visual completa.
+
+Padronize:
+
+- botões
+- inputs
+- cards
+- tabelas
+- modais
+- dropdowns
+- badges
+- ícones
+- espaçamentos
+- sombras
+- bordas
+- tipografia
+
+Todo o sistema deve transmitir uma identidade única.
+
+==========================================
+3. RESPONSIVIDADE
+==========================================
+
+Testar todas as telas em:
+
+- iPhone SE
+- iPhone 16 Pro
+- Galaxy S24
+- iPad
+- Desktop Full HD
+
+Nenhuma tela poderá quebrar.
+
+Todos os componentes devem se adaptar perfeitamente.
+
+==========================================
+4. PERFORMANCE
+==========================================
+
+Revisar:
+
+- lazy loading
+- imagens
+- consultas
+- renderizações
+- bundle
+- componentes pesados
+
+Objetivo:
+
+Performance Lighthouse acima de 95.
+
+==========================================
+5. ACESSIBILIDADE
+==========================================
+
+Revisar:
+
+- contraste
+- foco
+- navegação por teclado
+- aria-label
+- leitores de tela
+
+Objetivo:
+
+Accessibility acima de 95.
+
+==========================================
+6. SEGURANÇA
+==========================================
+
+Auditar:
+
+- autenticação
+- autorização
+- upload de arquivos
+- validação de entrada
+- sanitização
+- SQL Injection
+- XSS
+- CSRF
+- Rate Limit
+
+Apresente qualquer vulnerabilidade encontrada.
+
+==========================================
+7. CONSISTÊNCIA
+==========================================
+
+Verifique:
+
+- nomenclatura
+- componentes duplicados
+- código morto
+- arquivos não utilizados
+- imports desnecessários
+- hooks repetidos
+- lógica duplicada
+
+Sempre reutilizar componentes quando possível.
+
+==========================================
+8. TESTES
+==========================================
+
+Execute novamente:
+
+- TypeScript
+- ESLint
+- Build
+- Testes API
+- Testes E2E (quando suportado)
+- Testes de autenticação
+- Testes de upload
+- Testes de agendamento
+
+Corrija qualquer problema encontrado.
+
+==========================================
+9. SIMULAÇÃO DE USO REAL
+==========================================
+
+Simule o uso do sistema como se fosse uma barbearia funcionando durante um dia inteiro.
+
+Cenários:
+
+- novo cliente
+- cliente recorrente
+- cancelamento
+- reagendamento
+- walk-in
+- alteração de preço
+- cadastro de novo serviço
+- cadastro de novo produto
+- reserva de alimento
+- alteração do logo
+- alteração do horário de funcionamento
+
+Verifique se todo o fluxo continua consistente.
+
+==========================================
+10. RELATÓRIO FINAL
+==========================================
+
+Ao terminar, apresente um relatório contendo:
+
+- melhorias realizadas
+- problemas encontrados
+- problemas corrigidos
+- sugestões futuras
+- nota geral do sistema
+- pontos fortes
+- pontos que ainda precisam evoluir
+
+Somente após essa auditoria iniciaremos a próxima Sprint.
+
+Não implemente novas funcionalidades nesta etapa.
+
+O objetivo é entregar um sistema sólido, profissional e pronto para uso em produção.

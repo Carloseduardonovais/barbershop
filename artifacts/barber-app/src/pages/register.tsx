@@ -9,17 +9,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Eye, EyeOff } from 'lucide-react';
 
 const registerSchema = z.object({
   name: z.string().min(2, 'O nome deve ter no mínimo 2 caracteres'),
   email: z.string().email('Email inválido'),
   phone: z.string().min(10, 'Telefone inválido'),
   password: z.string().min(6, 'A senha deve ter no mínimo 6 caracteres'),
-  confirmPassword: z.string()
+  confirmPassword: z.string(),
 }).refine((data) => data.password === data.confirmPassword, {
-  message: "As senhas não coincidem",
-  path: ["confirmPassword"],
+  message: 'As senhas não coincidem',
+  path: ['confirmPassword'],
 });
 
 export default function RegisterPage() {
@@ -27,6 +27,8 @@ export default function RegisterPage() {
   const { register } = useAuth();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const form = useForm<z.infer<typeof registerSchema>>({
     resolver: zodResolver(registerSchema),
@@ -36,15 +38,15 @@ export default function RegisterPage() {
   const onSubmit = async (data: z.infer<typeof registerSchema>) => {
     setIsSubmitting(true);
     try {
-      const { confirmPassword, ...registerData } = data;
+      const { confirmPassword: _c, ...registerData } = data;
       await register(registerData);
       toast({ title: 'Conta criada com sucesso!' });
       setLocation('/my-appointments');
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         variant: 'destructive',
         title: 'Erro ao criar conta',
-        description: error.message || 'Verifique os dados e tente novamente.',
+        description: (error as Error).message || 'Verifique os dados e tente novamente.',
       });
     } finally {
       setIsSubmitting(false);
@@ -53,78 +55,116 @@ export default function RegisterPage() {
 
   return (
     <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4 py-12">
-      <Card className="w-full max-w-md">
+      <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="text-2xl font-serif">Crie sua conta</CardTitle>
           <CardDescription>
             Preencha seus dados para agendar horários
           </CardDescription>
         </CardHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="name">Nome completo</Label>
-              <Input 
-                id="name" 
+              <Label htmlFor="reg-name">Nome completo</Label>
+              <Input
+                id="reg-name"
+                autoComplete="name"
                 placeholder="João da Silva"
                 {...form.register('name')}
+                aria-invalid={!!form.formState.errors.name}
+                aria-describedby={form.formState.errors.name ? 'name-error' : undefined}
                 className={form.formState.errors.name ? 'border-destructive' : ''}
               />
               {form.formState.errors.name && (
-                <p className="text-sm text-destructive">{form.formState.errors.name.message}</p>
+                <p id="name-error" role="alert" className="text-sm text-destructive">{form.formState.errors.name.message}</p>
               )}
             </div>
-            
+
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input 
-                id="email" 
-                type="email" 
+              <Label htmlFor="reg-email">Email</Label>
+              <Input
+                id="reg-email"
+                type="email"
+                autoComplete="email"
                 placeholder="nome@exemplo.com"
                 {...form.register('email')}
+                aria-invalid={!!form.formState.errors.email}
+                aria-describedby={form.formState.errors.email ? 'reg-email-error' : undefined}
                 className={form.formState.errors.email ? 'border-destructive' : ''}
               />
               {form.formState.errors.email && (
-                <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+                <p id="reg-email-error" role="alert" className="text-sm text-destructive">{form.formState.errors.email.message}</p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="phone">Telefone / WhatsApp</Label>
-              <Input 
-                id="phone" 
+              <Label htmlFor="reg-phone">Telefone / WhatsApp</Label>
+              <Input
+                id="reg-phone"
+                type="tel"
+                autoComplete="tel"
                 placeholder="(11) 99999-9999"
                 {...form.register('phone')}
+                aria-invalid={!!form.formState.errors.phone}
+                aria-describedby={form.formState.errors.phone ? 'phone-error' : undefined}
                 className={form.formState.errors.phone ? 'border-destructive' : ''}
               />
               {form.formState.errors.phone && (
-                <p className="text-sm text-destructive">{form.formState.errors.phone.message}</p>
+                <p id="phone-error" role="alert" className="text-sm text-destructive">{form.formState.errors.phone.message}</p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">Senha</Label>
-              <Input 
-                id="password" 
-                type="password" 
-                {...form.register('password')}
-                className={form.formState.errors.password ? 'border-destructive' : ''}
-              />
-              {form.formState.errors.password && (
-                <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+              <Label htmlFor="reg-password">Senha</Label>
+              <div className="relative">
+                <Input
+                  id="reg-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  {...form.register('password')}
+                  aria-invalid={!!form.formState.errors.password}
+                  aria-describedby={form.formState.errors.password ? 'reg-password-error' : 'password-hint'}
+                  className={`pr-10 ${form.formState.errors.password ? 'border-destructive' : ''}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {form.formState.errors.password ? (
+                <p id="reg-password-error" role="alert" className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+              ) : (
+                <p id="password-hint" className="text-xs text-muted-foreground">Mínimo de 6 caracteres</p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirmar senha</Label>
-              <Input 
-                id="confirmPassword" 
-                type="password" 
-                {...form.register('confirmPassword')}
-                className={form.formState.errors.confirmPassword ? 'border-destructive' : ''}
-              />
+              <Label htmlFor="reg-confirm">Confirmar senha</Label>
+              <div className="relative">
+                <Input
+                  id="reg-confirm"
+                  type={showConfirm ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  {...form.register('confirmPassword')}
+                  aria-invalid={!!form.formState.errors.confirmPassword}
+                  aria-describedby={form.formState.errors.confirmPassword ? 'confirm-error' : undefined}
+                  className={`pr-10 ${form.formState.errors.confirmPassword ? 'border-destructive' : ''}`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm(v => !v)}
+                  aria-label={showConfirm ? 'Ocultar confirmação' : 'Mostrar confirmação'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
               {form.formState.errors.confirmPassword && (
-                <p className="text-sm text-destructive">{form.formState.errors.confirmPassword.message}</p>
+                <p id="confirm-error" role="alert" className="text-sm text-destructive">{form.formState.errors.confirmPassword.message}</p>
               )}
             </div>
           </CardContent>

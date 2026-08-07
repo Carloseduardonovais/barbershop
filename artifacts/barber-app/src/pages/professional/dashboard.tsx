@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import {
   Loader2, CheckCircle2, Play, X, Package, CreditCard, Banknote,
-  Smartphone, Calendar, UserCheck, Timer, Scissors, Clock, AlertTriangle,
+  Smartphone, Calendar, UserCheck, Timer, Scissors, AlertTriangle,
   Users, ChevronDown, ChevronUp, Phone,
 } from 'lucide-react';
 
@@ -51,12 +51,6 @@ function elapsedLabel(start: string): string {
   return `${Math.floor(mins / 60)}h${mins % 60 ? String(mins % 60).padStart(2, '0') : ''}`;
 }
 
-function delayLabel(scheduledAt: string): string {
-  const mins = differenceInMinutes(new Date(), parseISO(scheduledAt));
-  if (mins < 1) return '';
-  if (mins < 60) return `${mins}min atraso`;
-  return `${Math.floor(mins / 60)}h atraso`;
-}
 
 const STATUS_BAR: Record<string, string> = {
   pending:     'bg-amber-500',
