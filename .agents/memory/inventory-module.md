@@ -1,32 +1,35 @@
 ---
 name: Inventory module decisions
-description: Key decisions for the Products & Inventory module (categories, reservations, movement types, lifecycle wiring)
+description: Product types, categories, food separation, booking filter — all schema/API/UI decisions.
 ---
 
-# Inventory Module Decisions
+## Products: unified table with `type` field
+- All sellable items live in `productsTable` — no separate food table.
+- `type` column: `product | food | beverage | service_material | accessory` (free text, extensible).
+- API GET `/api/inventory` accepts `?type=food` etc. to filter server-side.
+- `productDto` includes `type` in response.
 
-## Schema
-- `productCategoriesTable` — admin-managed dynamic categories (name unique, color)
-- `productReservationsTable` — tracks client product reservations linked to appointments; status: pending | fulfilled | cancelled
-- `productsTable.forSale` (boolean) — marks products available for client reservation during booking
-- Movement type is plain `text` (not pgEnum) — supports: in | out | adjustment | sale | consumption | reservation | reservation_fulfilled | reservation_cancelled
+**Why:** Simpler than multiple tables; type field makes rendering logic explicit.
 
-**Why:** type-as-text allows adding new movement types without DB migration.
+## Food / Beverage separation
+- Home page: `type === 'food' || type === 'beverage'` → "Alimentos & Bebidas" section; everything else → "Produtos" section.
+- Booking picker: filters out `type === 'food' || type === 'beverage'` client-side (those are not reservable via booking flow).
 
-## Reservation lifecycle
-- Created: POST /api/inventory/reserve after booking creation (best-effort, won't block booking)
-- Fulfilled: auto-triggered in PATCH /api/appointments/:id when status→completed (fire-and-forget)
-- Cancelled: auto-triggered in DELETE /api/appointments/:id (fire-and-forget)
-- Stock not deducted on reservation; only on fulfillment
-- availableQuantity = stockQuantity - sum(pending reservations)
+**Why:** Food/beverage can be seen on home but shouldn't be in the scheduling reservation picker.
 
-**Why:** Stock is only "real" when the client picks up; reservation is intent only.
+## Categories: unified with `scope`
+- `productCategoriesTable` has `scope` (product | food | service | all), `active boolean`, `sortOrder integer`.
+- GET `/api/inventory/categories` accepts `?scope=food` — returns scope-matching + scope='all' categories.
+- Admin category dialog includes scope, active, sortOrder, color fields.
 
-## API route order matters
-In `inventory.ts`, specific paths must come before `/:id` to avoid route conflicts:
-- `/categories`, `/stats`, `/reserve`, `/fulfill/:appointmentId`, `/cancel-reservations/:appointmentId`, `/reservations/:appointmentId` — all before `/:id`
+**Why:** Single categories table avoids duplication across product types.
 
-## Frontend
-- `/admin/estoque` — full ERP rewrite with Tabs (Produtos | Categorias), filter bar, expandable rows showing movement history, StockGauge component
-- Booking step 4 (Confirmar) shows optional product reservation section when forSale products exist
-- Dashboard shows product stats widget (stock value, top sold, low stock count)
+## Product reservations
+- `productReservationsTable` wires into appointment completion / cancellation lifecycle.
+- `forSale: true` = client can reserve via booking; quantity tracked with reservation entries.
+
+## Schema columns added (already migrated)
+- `products.type text DEFAULT 'product'`
+- `product_categories.scope text DEFAULT 'product'`
+- `product_categories.active boolean DEFAULT true`
+- `product_categories.sort_order integer DEFAULT 0`

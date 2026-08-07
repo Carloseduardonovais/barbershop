@@ -25,6 +25,7 @@ function userToDto(u: typeof usersTable.$inferSelect) {
     role: u.role,
     active: u.active,
     avatarUrl: u.avatarUrl ?? null,
+    mustChangePassword: (u as any).mustChangePassword ?? false,
     createdAt: u.createdAt,
   };
 }
@@ -86,6 +87,37 @@ router.post("/login", async (req: Request, res: Response) => {
   await saveRefreshToken(user.id, refreshToken);
 
   res.json({ accessToken, refreshToken, user: userToDto(user) });
+});
+
+// POST /api/auth/change-password — authenticated; clears mustChangePassword flag
+router.post("/change-password", requireAuth, async (req: Request, res: Response) => {
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) {
+    res.status(400).json({ error: "currentPassword and newPassword are required" });
+    return;
+  }
+  if (newPassword.length < 6) {
+    res.status(400).json({ error: "New password must be at least 6 characters" });
+    return;
+  }
+
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.user!.id)).limit(1);
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+
+  const valid = await comparePassword(currentPassword, user.passwordHash);
+  if (!valid) {
+    res.status(401).json({ error: "Senha atual incorreta" });
+    return;
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  const [updated] = await db
+    .update(usersTable)
+    .set({ passwordHash, mustChangePassword: false, updatedAt: new Date() } as any)
+    .where(eq(usersTable.id, user.id))
+    .returning();
+
+  res.json({ success: true, user: userToDto(updated!) });
 });
 
 // POST /api/auth/refresh

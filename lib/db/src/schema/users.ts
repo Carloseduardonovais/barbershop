@@ -13,6 +13,7 @@ export const usersTable = pgTable("users", {
   role: userRoleEnum("role").notNull().default("client"),
   avatarUrl: text("avatar_url"),
   active: boolean("active").notNull().default(true),
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

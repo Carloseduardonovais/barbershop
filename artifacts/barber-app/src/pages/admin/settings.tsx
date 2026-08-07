@@ -5,9 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Save, Store, Clock, Phone, MapPin, Share2 } from 'lucide-react';
+import { Loader2, Save, Store, Clock, Phone, Share2, Image as ImageIcon, Type } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { ImageUpload, ImageUploadCompact } from '@/components/ImageUpload';
 
 export default function AdminSettings() {
   const { toast } = useToast();
@@ -18,6 +20,10 @@ export default function AdminSettings() {
 
   const [formData, setFormData] = useState({
     shopName: '',
+    slogan: '',
+    brandTagline: '',
+    heroImageUrl: null as string | null,
+    logoUrl: null as string | null,
     address: '',
     phone: '',
     email: '',
@@ -32,26 +38,32 @@ export default function AdminSettings() {
     whatsappNumber: ''
   });
 
-  // Sync state when data loads
   useEffect(() => {
     if (settings) {
+      const s = settings as any;
       setFormData({
-        shopName: settings.shopName || '',
-        address: settings.address || '',
-        phone: settings.phone || '',
-        email: settings.email || '',
-        slotIntervalMinutes: settings.slotIntervalMinutes.toString(),
-        cancellationWindowHours: settings.cancellationWindowHours.toString(),
-        whatsappEnabled: settings.whatsappEnabled || false,
-        instagramUrl: settings.instagramUrl || '',
-        facebookUrl: settings.facebookUrl || '',
-        openTime: (settings as any).openTime || '09:00',
-        closeTime: (settings as any).closeTime || '20:00',
-        businessDays: (settings as any).businessDays ? (settings as any).businessDays.split(',') : ['seg', 'ter', 'qua', 'qui', 'sex', 'sab'],
-        whatsappNumber: (settings as any).whatsappNumber || ''
+        shopName: s.shopName || '',
+        slogan: s.slogan || '',
+        brandTagline: s.brandTagline || '',
+        heroImageUrl: s.heroImageUrl || null,
+        logoUrl: s.logoUrl || null,
+        address: s.address || '',
+        phone: s.phone || '',
+        email: s.email || '',
+        slotIntervalMinutes: s.slotIntervalMinutes?.toString() || '30',
+        cancellationWindowHours: s.cancellationWindowHours?.toString() || '24',
+        whatsappEnabled: s.whatsappEnabled || false,
+        instagramUrl: s.instagramUrl || '',
+        facebookUrl: s.facebookUrl || '',
+        openTime: s.openTime || '09:00',
+        closeTime: s.closeTime || '20:00',
+        businessDays: s.businessDays ? s.businessDays.split(',') : ['seg', 'ter', 'qua', 'qui', 'sex', 'sab'],
+        whatsappNumber: s.whatsappNumber || ''
       });
     }
   }, [settings]);
+
+  const set = (key: string, value: any) => setFormData(prev => ({ ...prev, [key]: value }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,10 +73,7 @@ export default function AdminSettings() {
           ...formData,
           slotIntervalMinutes: parseInt(formData.slotIntervalMinutes),
           cancellationWindowHours: parseInt(formData.cancellationWindowHours),
-          openTime: formData.openTime,
-          closeTime: formData.closeTime,
           businessDays: formData.businessDays.join(','),
-          whatsappNumber: formData.whatsappNumber
         } as any
       });
       toast({ title: 'Configurações salvas com sucesso' });
@@ -82,69 +91,113 @@ export default function AdminSettings() {
     <div className="p-6 max-w-5xl mx-auto space-y-6">
       <div>
         <h1 className="text-3xl font-serif font-bold text-foreground">Configurações</h1>
-        <p className="text-muted-foreground mt-1">Ajuste os parâmetros da barbearia</p>
+        <p className="text-muted-foreground mt-1">Toda alteração reflete automaticamente no site público</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        
-        {/* Identidade */}
+
+        {/* ── Identidade Visual ─────────────────────────────────────────────── */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Store className="h-5 w-5 text-primary" /> Identidade e Contato</CardTitle>
-            <CardDescription>Informações públicas que aparecem para os clientes</CardDescription>
+            <CardTitle className="flex items-center gap-2"><ImageIcon className="h-5 w-5 text-primary" /> Identidade Visual</CardTitle>
+            <CardDescription>Logo, hero e imagens públicas da barbearia</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="shopName">Nome da Barbearia</Label>
-                <Input id="shopName" value={formData.shopName} onChange={e => setFormData({...formData, shopName: e.target.value})} required />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="phone">Telefone Principal</Label>
-                <Input id="phone" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
-              </div>
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="address">Endereço Completo</Label>
-              <Input id="address" value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="email">Email de Contato</Label>
-              <Input id="email" type="email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <ImageUploadCompact
+                label="Logo (aparece no cabeçalho e hero)"
+                value={formData.logoUrl}
+                onChange={v => set('logoUrl', v)}
+              />
+              <ImageUpload
+                label="Imagem principal (hero)"
+                hint="Foto de fundo do banner principal. Recomendado: 1920×1080"
+                value={formData.heroImageUrl}
+                onChange={v => set('heroImageUrl', v)}
+                className="max-w-xs"
+              />
             </div>
           </CardContent>
         </Card>
 
-        {/* Horário de Funcionamento */}
+        {/* ── Textos e Slogan ───────────────────────────────────────────────── */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Type className="h-5 w-5 text-primary" /> Textos e Mensagens</CardTitle>
+            <CardDescription>Textos que aparecem na página inicial para os clientes</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="shopName">Nome da Barbearia</Label>
+              <Input id="shopName" value={formData.shopName} onChange={e => set('shopName', e.target.value)} required placeholder="Ex: Mk Barbershop Unissex" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="slogan">Slogan principal</Label>
+              <Input id="slogan" value={formData.slogan} onChange={e => set('slogan', e.target.value)} placeholder="Ex: O corte perfeito não é por acaso" />
+              <p className="text-xs text-muted-foreground">Frase em destaque no hero da página inicial.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="brandTagline">Tagline / Subtítulo</Label>
+              <Textarea
+                id="brandTagline"
+                value={formData.brandTagline}
+                onChange={e => set('brandTagline', e.target.value)}
+                placeholder="Ex: Barbearia & Estética Unissex — tradição, estilo e cuidado"
+                className="resize-none h-20"
+              />
+              <p className="text-xs text-muted-foreground">Texto menor abaixo do nome, ou descrição breve do negócio.</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* ── Contato e Endereço ────────────────────────────────────────────── */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Store className="h-5 w-5 text-primary" /> Contato e Endereço</CardTitle>
+            <CardDescription>Informações de contato exibidas no site</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="phone">Telefone Principal</Label>
+                <Input id="phone" value={formData.phone} onChange={e => set('phone', e.target.value)} placeholder="(00) 00000-0000" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email de Contato</Label>
+                <Input id="email" type="email" value={formData.email} onChange={e => set('email', e.target.value)} placeholder="contato@suabarbearia.com" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="address">Endereço Completo</Label>
+              <Input id="address" value={formData.address} onChange={e => set('address', e.target.value)} placeholder="Rua, número — Bairro, Cidade – UF" />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* ── Horário de Funcionamento ──────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Clock className="h-5 w-5 text-primary" /> Horário de Funcionamento</CardTitle>
-            <CardDescription>Defina os horários e dias da semana em que a barbearia funciona</CardDescription>
+            <CardDescription>Dias e horários exibidos na página de contato</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="openTime">Horário de Abertura</Label>
-                <Input id="openTime" type="time" value={formData.openTime} onChange={e => setFormData({...formData, openTime: e.target.value})} required />
+                <Input id="openTime" type="time" value={formData.openTime} onChange={e => set('openTime', e.target.value)} required />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="closeTime">Horário de Fechamento</Label>
-                <Input id="closeTime" type="time" value={formData.closeTime} onChange={e => setFormData({...formData, closeTime: e.target.value})} required />
+                <Input id="closeTime" type="time" value={formData.closeTime} onChange={e => set('closeTime', e.target.value)} required />
               </div>
             </div>
-            
             <div className="space-y-3 pt-2">
               <Label>Dias de Funcionamento</Label>
               <div className="flex flex-wrap gap-4">
                 {[
-                  { id: 'seg', label: 'Segunda' },
-                  { id: 'ter', label: 'Terça' },
-                  { id: 'qua', label: 'Quarta' },
-                  { id: 'qui', label: 'Quinta' },
-                  { id: 'sex', label: 'Sexta' },
-                  { id: 'sab', label: 'Sábado' },
+                  { id: 'seg', label: 'Segunda' }, { id: 'ter', label: 'Terça' },
+                  { id: 'qua', label: 'Quarta' }, { id: 'qui', label: 'Quinta' },
+                  { id: 'sex', label: 'Sexta' }, { id: 'sab', label: 'Sábado' },
                   { id: 'dom', label: 'Domingo' }
                 ].map(day => (
                   <div key={day.id} className="flex items-center space-x-2">
@@ -153,12 +206,9 @@ export default function AdminSettings() {
                       id={`day-${day.id}`}
                       className="h-4 w-4 rounded border-border text-primary focus:ring-primary bg-background"
                       checked={formData.businessDays.includes(day.id)}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setFormData(prev => ({ ...prev, businessDays: [...prev.businessDays, day.id] }));
-                        } else {
-                          setFormData(prev => ({ ...prev, businessDays: prev.businessDays.filter(d => d !== day.id) }));
-                        }
+                      onChange={e => {
+                        if (e.target.checked) set('businessDays', [...formData.businessDays, day.id]);
+                        else set('businessDays', formData.businessDays.filter(d => d !== day.id));
                       }}
                     />
                     <Label htmlFor={`day-${day.id}`} className="font-normal cursor-pointer">{day.label}</Label>
@@ -169,45 +219,34 @@ export default function AdminSettings() {
           </CardContent>
         </Card>
 
-        {/* Agendamentos */}
+        {/* ── Regras de Agendamento ─────────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Clock className="h-5 w-5 text-primary" /> Regras de Agendamento</CardTitle>
-            <CardDescription>Configure como a agenda funciona para os clientes</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
-                <Label htmlFor="slotInterval">Intervalo na grade da agenda (minutos)</Label>
-                <select 
-                  id="slotInterval"
-                  className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                <Label>Intervalo na grade da agenda</Label>
+                <select
+                  className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm"
                   value={formData.slotIntervalMinutes}
-                  onChange={e => setFormData({...formData, slotIntervalMinutes: e.target.value})}
+                  onChange={e => set('slotIntervalMinutes', e.target.value)}
                 >
                   <option value="15">15 em 15 minutos</option>
                   <option value="30">30 em 30 minutos</option>
                   <option value="60">Hora em hora</option>
                 </select>
-                <p className="text-xs text-muted-foreground">Como os horários aparecem disponíveis para o cliente.</p>
               </div>
-
               <div className="space-y-2">
-                <Label htmlFor="cancelWindow">Prazo limite para cancelamento (Horas)</Label>
-                <Input 
-                  id="cancelWindow" 
-                  type="number" 
-                  min="0"
-                  value={formData.cancellationWindowHours} 
-                  onChange={e => setFormData({...formData, cancellationWindowHours: e.target.value})} 
-                />
-                <p className="text-xs text-muted-foreground">Tempo antes do serviço que o cliente pode cancelar.</p>
+                <Label>Prazo limite para cancelamento (horas)</Label>
+                <Input type="number" min="0" value={formData.cancellationWindowHours} onChange={e => set('cancellationWindowHours', e.target.value)} />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Notificações e Social */}
+        {/* ── Social e WhatsApp ─────────────────────────────────────────────── */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Share2 className="h-5 w-5 text-primary" /> Social e Notificações</CardTitle>
@@ -216,27 +255,22 @@ export default function AdminSettings() {
             <div className="flex items-center justify-between p-4 border rounded-lg bg-muted/20">
               <div className="space-y-0.5">
                 <Label className="text-base">Notificações por WhatsApp</Label>
-                <p className="text-sm text-muted-foreground">Enviar confirmação e lembrete para os clientes automaticamente.</p>
+                <p className="text-sm text-muted-foreground">Confirmação e lembrete automáticos.</p>
               </div>
-              <Switch 
-                checked={formData.whatsappEnabled}
-                onCheckedChange={v => setFormData({...formData, whatsappEnabled: v})}
-              />
+              <Switch checked={formData.whatsappEnabled} onCheckedChange={v => set('whatsappEnabled', v)} />
             </div>
-
-            <div className="space-y-2 mt-4">
-              <Label htmlFor="whatsappNumber">Número do WhatsApp (ex: 5511999999999)</Label>
-              <Input id="whatsappNumber" placeholder="5511999999999" value={formData.whatsappNumber} onChange={e => setFormData({...formData, whatsappNumber: e.target.value})} />
+            <div className="space-y-2">
+              <Label>Número do WhatsApp (ex: 5511999999999)</Label>
+              <Input placeholder="5511999999999" value={formData.whatsappNumber} onChange={e => set('whatsappNumber', e.target.value)} />
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="instagram">Perfil do Instagram (URL)</Label>
-                <Input id="instagram" placeholder="https://instagram.com/suabarbearia" value={formData.instagramUrl} onChange={e => setFormData({...formData, instagramUrl: e.target.value})} />
+                <Label>Perfil do Instagram (URL)</Label>
+                <Input placeholder="https://instagram.com/suabarbearia" value={formData.instagramUrl} onChange={e => set('instagramUrl', e.target.value)} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="facebook">Página do Facebook (URL)</Label>
-                <Input id="facebook" placeholder="https://facebook.com/suabarbearia" value={formData.facebookUrl} onChange={e => setFormData({...formData, facebookUrl: e.target.value})} />
+                <Label>Página do Facebook (URL)</Label>
+                <Input placeholder="https://facebook.com/suabarbearia" value={formData.facebookUrl} onChange={e => set('facebookUrl', e.target.value)} />
               </div>
             </div>
           </CardContent>

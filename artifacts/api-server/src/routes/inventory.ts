@@ -42,6 +42,7 @@ async function productDto(p: any) {
     minStock: Number(p.minStock),
     costPrice: Number(p.costPrice),
     salePrice: p.salePrice ? Number(p.salePrice) : null,
+    type: (p as any).type ?? "product",
     forSale: p.forSale ?? false,
     active: p.active,
     createdAt: p.createdAt,
@@ -70,17 +71,33 @@ router.post("/upload-image", requireAuth, requireAdmin, async (req: Request, res
 });
 
 // ── Categories ────────────────────────────────────────────────────────────────
-router.get("/categories", async (_req: Request, res: Response) => {
-  const cats = await db.select().from(productCategoriesTable).orderBy(productCategoriesTable.name);
+router.get("/categories", async (req: Request, res: Response) => {
+  const { scope } = req.query;
+  let query = db.select().from(productCategoriesTable) as any;
+  if (scope) {
+    query = query.where(
+      sql`(${(productCategoriesTable as any).scope} = ${String(scope)} OR ${(productCategoriesTable as any).scope} = 'all')`
+    );
+  }
+  const cats = await query.orderBy(
+    sql`${(productCategoriesTable as any).sortOrder} ASC, ${productCategoriesTable.name} ASC`
+  );
   res.json(cats);
 });
 
 router.post("/categories", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { name, description, color } = req.body ?? {};
+  const { name, description, color, scope, active, sortOrder } = req.body ?? {};
   if (!name?.trim()) { res.status(400).json({ error: "name is required" }); return; }
   try {
     const [cat] = await db.insert(productCategoriesTable)
-      .values({ name: name.trim(), description: description ?? null, color: color ?? "#6366f1" })
+      .values({
+        name: name.trim(),
+        description: description ?? null,
+        color: color ?? "#6366f1",
+        scope: scope ?? "product",
+        active: active !== undefined ? active : true,
+        sortOrder: sortOrder ?? 0,
+      } as any)
       .returning();
     res.status(201).json(cat);
   } catch {
@@ -89,13 +106,16 @@ router.post("/categories", requireAuth, requireAdmin, async (req: Request, res: 
 });
 
 router.put("/categories/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { name, description, color } = req.body ?? {};
+  const { name, description, color, scope, active, sortOrder } = req.body ?? {};
   const [cat] = await db.update(productCategoriesTable)
     .set({
       ...(name !== undefined && { name: name.trim() }),
       ...(description !== undefined && { description }),
       ...(color !== undefined && { color }),
-    })
+      ...(scope !== undefined && { scope }),
+      ...(active !== undefined && { active }),
+      ...(sortOrder !== undefined && { sortOrder }),
+    } as any)
     .where(eq(productCategoriesTable.id, String(req.params['id'])))
     .returning();
   if (!cat) { res.status(404).json({ error: "Not found" }); return; }
@@ -152,7 +172,7 @@ router.get("/stats", requireAuth, requireAdmin, async (_req: Request, res: Respo
 
 // ── Products list ─────────────────────────────────────────────────────────────
 router.get("/", async (req: Request, res: Response) => {
-  const { lowStock, noStock, active, category, forSale } = req.query;
+  const { lowStock, noStock, active, category, forSale, type } = req.query;
 
   let query = db.select().from(productsTable) as any;
   const conditions: any[] = [];
@@ -163,6 +183,7 @@ router.get("/", async (req: Request, res: Response) => {
   if (active === "false") conditions.push(eq(productsTable.active, false));
   if (category) conditions.push(eq(productsTable.category, String(category)));
   if (forSale === "true") conditions.push(eq(productsTable.forSale, true));
+  if (type) conditions.push(eq((productsTable as any).type, String(type)));
 
   if (conditions.length > 0) query = query.where(and(...conditions));
 
@@ -172,18 +193,20 @@ router.get("/", async (req: Request, res: Response) => {
 
 // ── Create product ─────────────────────────────────────────────────────────────
 router.post("/", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { name, description, category, imageUrl, sku, unit, minStock, costPrice, salePrice, forSale } = req.body;
+  const { name, description, category, type: pType, imageUrl, sku, unit, minStock, costPrice, salePrice, forSale } = req.body;
   if (!name || !category || !unit || minStock === undefined || costPrice === undefined) {
     res.status(400).json({ error: "Missing required fields" }); return;
   }
   const [p] = await db.insert(productsTable).values({
-    name, description: description ?? null, category, imageUrl: imageUrl || null,
+    name, description: description ?? null, category,
+    type: pType ?? "product",
+    imageUrl: imageUrl || null,
     sku: sku || null, unit,
     minStock: String(minStock),
     costPrice: String(costPrice),
     salePrice: salePrice ? String(salePrice) : null,
     forSale: forSale ?? false,
-  }).returning();
+  } as any).returning();
   res.status(201).json(await productDto(p!));
 });
 
@@ -196,11 +219,12 @@ router.get("/:id", async (req: Request, res: Response) => {
 
 // ── Update product ─────────────────────────────────────────────────────────────
 router.put("/:id", requireAuth, requireAdmin, async (req: Request, res: Response) => {
-  const { name, description, category, imageUrl, sku, unit, minStock, costPrice, salePrice, active, forSale } = req.body;
+  const { name, description, category, type: pType, imageUrl, sku, unit, minStock, costPrice, salePrice, active, forSale } = req.body;
   await db.update(productsTable).set({
     ...(name !== undefined && { name }),
     ...(description !== undefined && { description }),
     ...(category !== undefined && { category }),
+    ...(pType !== undefined && { type: pType }),
     ...(imageUrl !== undefined && { imageUrl: imageUrl || null }),
     ...(sku !== undefined && { sku: sku || null }),
     ...(unit !== undefined && { unit }),

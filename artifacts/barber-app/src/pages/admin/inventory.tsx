@@ -23,12 +23,15 @@ import { cn } from '@/lib/utils';
 // ─── Types ─────────────────────────────────────────────────────────────────────
 interface Product {
   id: string; name: string; description: string | null; category: string;
-  imageUrl: string | null; sku: string | null; unit: string;
+  type: string; imageUrl: string | null; sku: string | null; unit: string;
   stockQuantity: number; reservedQuantity: number; availableQuantity: number;
   minStock: number; costPrice: number; salePrice: number | null;
   forSale: boolean; active: boolean; createdAt: string;
 }
-interface Category { id: string; name: string; description: string | null; color: string; }
+interface Category {
+  id: string; name: string; description: string | null; color: string;
+  scope: string; active: boolean; sortOrder: number;
+}
 interface Movement {
   id: string; type: string; quantity: number; reason: string;
   performedByName: string | null; appointmentId: string | null; createdAt: string;
@@ -178,7 +181,22 @@ function MovementHistory({ productId }: { productId: string }) {
 }
 
 // ─── Default form state ─────────────────────────────────────────────────────────
-const defaultForm = { name: '', category: '', description: '', imageUrl: '', sku: '', unit: 'un', minStock: '5', costPrice: '', salePrice: '', forSale: false, active: true };
+const defaultForm = { name: '', category: '', type: 'product', description: '', imageUrl: '', sku: '', unit: 'un', minStock: '5', costPrice: '', salePrice: '', forSale: false, active: true };
+
+const PRODUCT_TYPES = [
+  { value: 'product',           label: 'Produto (uso geral)' },
+  { value: 'food',              label: 'Alimento' },
+  { value: 'beverage',          label: 'Bebida' },
+  { value: 'service_material',  label: 'Material de serviço' },
+  { value: 'accessory',         label: 'Acessório' },
+];
+
+const SCOPE_OPTIONS = [
+  { value: 'product', label: 'Produtos' },
+  { value: 'food',    label: 'Alimentos/Bebidas' },
+  { value: 'service', label: 'Serviços' },
+  { value: 'all',     label: 'Todos' },
+];
 
 // ─── Main Component ────────────────────────────────────────────────────────────
 export default function AdminEstoque() {
@@ -200,7 +218,7 @@ export default function AdminEstoque() {
 
   // Category dialog
   const [catDialog, setCatDialog] = useState(false);
-  const [catForm, setCatForm] = useState({ name: '', description: '', color: '#6366f1' });
+  const [catForm, setCatForm] = useState({ name: '', description: '', color: '#6366f1', scope: 'product', active: true, sortOrder: '0' });
 
   // ── Queries
   const { data: stats } = useQuery<InventoryStats>({ queryKey: ['inv-stats'], queryFn: () => customFetch('/api/inventory/stats') });
@@ -272,7 +290,7 @@ export default function AdminEstoque() {
   const openCreate = () => { setEditingProduct(null); setForm({ ...defaultForm }); setProductDialog(true); };
   const openEdit = (p: Product) => {
     setEditingProduct(p);
-    setForm({ name: p.name, category: p.category, description: p.description ?? '', imageUrl: p.imageUrl ?? '', sku: p.sku ?? '', unit: p.unit, minStock: String(p.minStock), costPrice: String(p.costPrice), salePrice: p.salePrice ? String(p.salePrice) : '', forSale: p.forSale, active: p.active });
+    setForm({ name: p.name, category: p.category, type: p.type ?? 'product', description: p.description ?? '', imageUrl: p.imageUrl ?? '', sku: p.sku ?? '', unit: p.unit, minStock: String(p.minStock), costPrice: String(p.costPrice), salePrice: p.salePrice ? String(p.salePrice) : '', forSale: p.forSale, active: p.active });
     setProductDialog(true);
   };
   const openMovement = (p: Product) => { setEditingProduct(p); setMovForm({ type: 'in', quantity: '1', reason: '' }); setMovementDialog(true); };
@@ -511,6 +529,16 @@ export default function AdminEstoque() {
               <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Ex: Pomada Modeladora" required />
             </div>
 
+            <div className="space-y-1">
+              <Label>Tipo *</Label>
+              <Select value={form.type} onValueChange={v => setForm(f => ({ ...f, type: v }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {PRODUCT_TYPES.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>Categoria *</Label>
@@ -633,20 +661,42 @@ export default function AdminEstoque() {
               <Input value={catForm.name} onChange={e => setCatForm(f => ({ ...f, name: e.target.value }))} placeholder="Ex: Pomadas, Doces venezuelanos..." />
             </div>
             <div className="space-y-1">
+              <Label>Âmbito</Label>
+              <Select value={catForm.scope} onValueChange={v => setCatForm(f => ({ ...f, scope: v }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {SCOPE_OPTIONS.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
               <Label>Descrição</Label>
               <Input value={catForm.description} onChange={e => setCatForm(f => ({ ...f, description: e.target.value }))} placeholder="Opcional" />
             </div>
-            <div className="space-y-1">
-              <Label>Cor</Label>
-              <div className="flex items-center gap-3">
-                <input type="color" value={catForm.color} onChange={e => setCatForm(f => ({ ...f, color: e.target.value }))} className="h-10 w-16 rounded cursor-pointer border border-border" />
-                <span className="text-sm text-muted-foreground">{catForm.color}</span>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>Cor</Label>
+                <div className="flex items-center gap-3">
+                  <input type="color" value={catForm.color} onChange={e => setCatForm(f => ({ ...f, color: e.target.value }))} className="h-10 w-16 rounded cursor-pointer border border-border" />
+                  <span className="text-sm text-muted-foreground">{catForm.color}</span>
+                </div>
               </div>
+              <div className="space-y-1">
+                <Label>Ordem</Label>
+                <Input type="number" min="0" value={catForm.sortOrder} onChange={e => setCatForm(f => ({ ...f, sortOrder: e.target.value }))} />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch id="catActive" checked={catForm.active} onCheckedChange={v => setCatForm(f => ({ ...f, active: v }))} />
+              <Label htmlFor="catActive" className="cursor-pointer text-sm">Categoria ativa</Label>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCatDialog(false)}>Cancelar</Button>
-            <Button onClick={() => saveCategory.mutate(catForm)} disabled={saveCategory.isPending || !catForm.name}>
+            <Button
+              onClick={() => saveCategory.mutate({ ...catForm, sortOrder: Number(catForm.sortOrder) })}
+              disabled={saveCategory.isPending || !catForm.name}
+            >
               {saveCategory.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Criar
             </Button>
           </DialogFooter>

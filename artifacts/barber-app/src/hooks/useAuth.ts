@@ -47,6 +47,13 @@ export function useAuth() {
     hydrate();
   }, [hydrate]);
 
+  // Redirect to /change-password if mustChangePassword flag is set
+  useEffect(() => {
+    if (!isLoading && user && (user as any).mustChangePassword) {
+      setLocation('/change-password');
+    }
+  }, [isLoading, user, setLocation]);
+
   const doLogin = async (data: LoginInput) => {
     const res = await login(data);
     handleLoginSuccess(res.accessToken, res.refreshToken, res.user);
@@ -82,6 +89,6 @@ export function useAuth() {
     login: doLogin,
     register: doRegister,
     logout: doLogout,
-    refetchUser: hydrate
+    refetchUser: hydrate,
   };
 }

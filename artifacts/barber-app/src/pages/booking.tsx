@@ -130,12 +130,13 @@ export default function BookingPage() {
 
   const createAppointment = useCreateAppointment();
 
-  // Fetch products available for client reservation
-  const { data: saleProducts = [] } = useQuery<{ id: string; name: string; imageUrl: string | null; salePrice: number; unit: string; availableQuantity: number; category: string }[]>({
+  // Fetch products available for client reservation — exclude food/beverage (those go through the food section, not booking picker)
+  const { data: _rawSaleProducts = [] } = useQuery<{ id: string; name: string; imageUrl: string | null; salePrice: number; unit: string; availableQuantity: number; category: string; type?: string }[]>({
     queryKey: ['booking-products'],
     queryFn: () => customFetch('/api/inventory?forSale=true&active=true'),
     staleTime: 5 * 60 * 1000,
   });
+  const saleProducts = _rawSaleProducts.filter(p => p.type !== 'food' && p.type !== 'beverage');
 
   const reservationItems = Object.entries(productQtys).filter(([, q]) => q > 0);
   const reservationTotal = reservationItems.reduce((s, [id, q]) => {

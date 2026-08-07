@@ -1,5 +1,5 @@
-- [BarberHub stack & auth](barberhub-stack.md) — JWT+bcrypt auth (no Clerk), api-client-react needs `tsc -p` rebuild after index.ts export changes
+- [BarberHub stack & auth](barberhub-stack.md) — JWT+bcrypt auth (no Clerk); mustChangePassword flow; image upload endpoint
 - [Booking module decisions](booking-module.md) — guest booking via optionalAuth; availability returns {slots:[]}; specialty enum not string; ClientListResponse.data[]
 - [BarberHub seed](barberhub-seed.md) — seed script at artifacts/api-server/src/seed.ts; build with esbuild then run dist/seed.mjs
 - [api-client-react composite build](api-client-react-build.md) — uses composite:true with outDir dist; must run `pnpm exec tsc -p tsconfig.json` after changing src/index.ts or barber-app typecheck will fail
-- [Inventory module decisions](inventory-module.md) — productCategoriesTable, productReservationsTable added; forSale flag on products; reservation lifecycle wired into appointment completion/cancellation
+- [Inventory module decisions](inventory-module.md) — type field on products (product/food/beverage/etc); categories have scope/active/sortOrder; food excluded from booking picker

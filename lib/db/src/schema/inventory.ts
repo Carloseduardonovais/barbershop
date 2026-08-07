@@ -1,24 +1,30 @@
-import { pgTable, text, boolean, timestamp, numeric } from "drizzle-orm/pg-core";
+import { pgTable, text, boolean, timestamp, numeric, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./users";
 import { appointmentsTable } from "./appointments";
 
 // ── Product Categories (dynamic, admin-managed) ───────────────────────────────
+// scope: 'product' | 'food' | 'service' | 'all'
 export const productCategoriesTable = pgTable("product_categories", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
-  name: text("name").notNull().unique(),
+  name: text("name").notNull(),
   description: text("description"),
   color: text("color").default("#6366f1"),
+  scope: text("scope").notNull().default("product"), // product | food | service | all
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 // ── Products ─────────────────────────────────────────────────────────────────
+// type: 'product' | 'food' | 'beverage' | 'service_material' | 'accessory' | …
 export const productsTable = pgTable("products", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   name: text("name").notNull(),
   description: text("description"),
   category: text("category").notNull(),
+  type: text("type").notNull().default("product"), // product | food | beverage | service_material | accessory
   imageUrl: text("image_url"),
   sku: text("sku").unique(),
   unit: text("unit").notNull().default("unidade"),

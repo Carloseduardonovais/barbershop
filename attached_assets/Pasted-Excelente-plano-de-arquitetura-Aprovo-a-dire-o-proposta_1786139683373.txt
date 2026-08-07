@@ -1,0 +1,171 @@
+Excelente plano de arquitetura.
+
+Aprovo a direção proposta.
+
+Antes de iniciar a implementação, quero fazer alguns ajustes para garantir que o sistema seja realmente escalável e reutilizável para outras barbearias.
+
+--------------------------------------------
+
+1. Produtos e Alimentos
+
+Concordo em utilizar uma única tabela.
+
+Ao invés de apenas:
+
+type = product | food
+
+quero que a estrutura seja preparada para permitir novos tipos futuramente.
+
+Exemplo:
+
+product
+food
+beverage
+service_material
+accessory
+
+Mesmo que inicialmente utilizemos apenas product e food.
+
+--------------------------------------------
+
+2. Categorias
+
+Concordo com a utilização de categorias por escopo.
+
+Quero que todas as categorias sejam totalmente administráveis.
+
+O administrador poderá:
+
+- criar
+- editar
+- excluir
+- ativar
+- inativar
+- alterar ordem de exibição
+
+Sem necessidade de alterar código.
+
+--------------------------------------------
+
+3. Upload de imagens
+
+Concordo com Object Storage.
+
+Quero que todos os uploads utilizem o mesmo serviço.
+
+Exemplos:
+
+- Logo
+- Hero
+- Serviços
+- Produtos
+- Alimentos
+- Galeria
+- Foto do profissional
+- Foto do cliente (opcional)
+
+Todos utilizando o mesmo componente de upload.
+
+--------------------------------------------
+
+4. Login do administrador
+
+Criar o usuário inicial:
+
+Email:
+carlos.antraco@gmail.com
+
+Senha inicial:
+admin123@
+
+Obrigar alteração da senha no primeiro acesso.
+
+Após a troca, permitir que o administrador crie novos usuários administradores.
+
+--------------------------------------------
+
+5. Painel Administrativo
+
+Quero que o painel funcione como um CMS.
+
+Toda informação apresentada no site público deverá ser administrável.
+
+Evitar qualquer conteúdo fixo no código.
+
+--------------------------------------------
+
+6. Landing Page
+
+A Landing Page deverá ser totalmente dinâmica.
+
+O administrador poderá alterar:
+
+- Nome da empresa
+- Logo
+- Hero
+- Slogan
+- Texto principal
+- Horário
+- Endereço
+- Telefones
+- WhatsApp
+- Instagram
+- Facebook
+- Fotos
+- Serviços
+- Produtos
+- Alimentos
+
+Tudo sem alterar código.
+
+--------------------------------------------
+
+7. Layout Dinâmico
+
+Muito importante.
+
+Nenhuma tela deverá depender de quantidade fixa.
+
+Se houver:
+
+2 produtos
+
+mostrar 2.
+
+Se houver:
+
+300 produtos
+
+mostrar todos com:
+
+- busca
+- filtros
+- paginação
+- carregamento eficiente.
+
+O mesmo vale para:
+
+- serviços
+- categorias
+- galeria
+- alimentos
+
+--------------------------------------------
+
+8. Auditoria
+
+Ao finalizar este módulo, execute uma auditoria completa.
+
+Verifique:
+
+- performance
+- segurança
+- responsividade
+- organização do código
+- reutilização de componentes
+- cobertura de testes
+- acessibilidade
+
+Depois apresente um relatório resumido antes de iniciar a próxima Sprint.
+
+Pode iniciar a implementação.

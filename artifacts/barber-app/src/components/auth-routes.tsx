@@ -38,6 +38,8 @@ export function AdminRoute({ children }: Props) {
     if (!isLoading) {
       if (!isAuthenticated) {
         setLocation('/login');
+      } else if ((user as any)?.mustChangePassword) {
+        setLocation('/change-password');
       } else if (user?.role !== 'admin') {
         setLocation('/');
       }

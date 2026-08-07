@@ -17,10 +17,13 @@ function settingsDto(s: typeof settingsTable.$inferSelect) {
   return {
     id: s.id,
     shopName: s.shopName,
+    slogan: (s as any).slogan ?? null,
+    brandTagline: (s as any).brandTagline ?? null,
+    heroImageUrl: (s as any).heroImageUrl ?? null,
+    logoUrl: s.logoUrl ?? null,
     address: s.address ?? null,
     phone: s.phone ?? null,
     email: s.email ?? null,
-    logoUrl: s.logoUrl ?? null,
     slotIntervalMinutes: s.slotIntervalMinutes,
     cancellationWindowHours: s.cancellationWindowHours,
     whatsappEnabled: s.whatsappEnabled,
@@ -44,7 +47,8 @@ router.get("/", async (_req, res: Response) => {
 router.put("/", requireAuth, requireAdmin, async (req: Request, res: Response) => {
   const s = await getOrCreateSettings();
   const {
-    shopName, address, phone, email, logoUrl,
+    shopName, slogan, brandTagline, heroImageUrl, logoUrl,
+    address, phone, email,
     slotIntervalMinutes, cancellationWindowHours,
     whatsappEnabled, whatsappApiUrl, whatsappNumber,
     instagramUrl, facebookUrl,
@@ -53,10 +57,13 @@ router.put("/", requireAuth, requireAdmin, async (req: Request, res: Response) =
 
   await db.update(settingsTable).set({
     ...(shopName !== undefined && { shopName }),
+    ...(slogan !== undefined && { slogan }),
+    ...(brandTagline !== undefined && { brandTagline }),
+    ...(heroImageUrl !== undefined && { heroImageUrl }),
+    ...(logoUrl !== undefined && { logoUrl }),
     ...(address !== undefined && { address }),
     ...(phone !== undefined && { phone }),
     ...(email !== undefined && { email }),
-    ...(logoUrl !== undefined && { logoUrl }),
     ...(slotIntervalMinutes !== undefined && { slotIntervalMinutes }),
     ...(cancellationWindowHours !== undefined && { cancellationWindowHours }),
     ...(whatsappEnabled !== undefined && { whatsappEnabled }),
@@ -68,7 +75,7 @@ router.put("/", requireAuth, requireAdmin, async (req: Request, res: Response) =
     ...(closeTime !== undefined && { closeTime }),
     ...(businessDays !== undefined && { businessDays }),
     updatedAt: new Date(),
-  }).where(eq(settingsTable.id, s.id));
+  } as any).where(eq(settingsTable.id, s.id));
 
   const [updated] = await db.select().from(settingsTable).where(eq(settingsTable.id, s.id)).limit(1);
   res.json(settingsDto(updated!));

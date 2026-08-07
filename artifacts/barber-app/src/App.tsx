@@ -32,6 +32,7 @@ import AdminCaixa from '@/pages/admin/caixa';
 import AdminRelatorios from '@/pages/admin/relatorios';
 
 import ProfessionalDashboard from '@/pages/professional/dashboard';
+import ChangePasswordPage from '@/pages/change-password';
 
 import { ThemeProvider } from '@/components/theme-provider';
 
@@ -62,6 +63,11 @@ function Router() {
       <Route path="/my-appointments">
         <PrivateRoute>
           <PublicLayout><MyAppointmentsPage /></PublicLayout>
+        </PrivateRoute>
+      </Route>
+      <Route path="/change-password">
+        <PrivateRoute>
+          <ChangePasswordPage />
         </PrivateRoute>
       </Route>
 
