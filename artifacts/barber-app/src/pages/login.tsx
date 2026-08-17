@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Eye, EyeOff } from 'lucide-react';
 
 const loginSchema = z.object({
-  email: z.string().email('Email inválido'),
+  login: z.string().min(1, 'Usuário ou e-mail obrigatório'),
   password: z.string().min(1, 'A senha é obrigatória'),
 });
 
@@ -25,7 +25,7 @@ export default function LoginPage() {
 
   const form = useForm<z.infer<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { login: '', password: '' },
   });
 
   const onSubmit = async (data: z.infer<typeof loginSchema>) => {
@@ -60,26 +60,26 @@ export default function LoginPage() {
         <CardHeader className="space-y-1 text-center">
           <CardTitle className="text-2xl font-serif">Acesse sua conta</CardTitle>
           <CardDescription>
-            Entre com seu email e senha para continuar
+            Entre com seu usuário ou e-mail para continuar
           </CardDescription>
         </CardHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="login">Usuário ou E-mail</Label>
               <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="nome@exemplo.com"
-                {...form.register('email')}
-                aria-invalid={!!form.formState.errors.email}
-                aria-describedby={form.formState.errors.email ? 'email-error' : undefined}
-                className={form.formState.errors.email ? 'border-destructive' : ''}
+                id="login"
+                type="text"
+                autoComplete="username"
+                placeholder="admin  ou  nome@exemplo.com"
+                {...form.register('login')}
+                aria-invalid={!!form.formState.errors.login}
+                aria-describedby={form.formState.errors.login ? 'login-error' : undefined}
+                className={form.formState.errors.login ? 'border-destructive' : ''}
               />
-              {form.formState.errors.email && (
-                <p id="email-error" role="alert" className="text-sm text-destructive">
-                  {form.formState.errors.email.message}
+              {form.formState.errors.login && (
+                <p id="login-error" role="alert" className="text-sm text-destructive">
+                  {form.formState.errors.login.message}
                 </p>
               )}
             </div>

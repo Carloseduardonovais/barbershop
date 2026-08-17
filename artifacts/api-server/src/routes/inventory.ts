@@ -55,7 +55,7 @@ router.post("/upload-image", requireAuth, requireAdmin, async (req: Request, res
   const { name, size, contentType } = req.body ?? {};
   if (!name || !size || !contentType) {
     res.status(400).json({ error: "name, size, contentType required" });
-    return;
+    return;uploadURL
   }
   if (size > 5 * 1024 * 1024) { res.status(400).json({ error: "Arquivo muito grande (máx. 5 MB)" }); return; }
   if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {

@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { db } from "@workspace/db";
 import { usersTable, clientsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import {
   hashPassword,
   comparePassword,
@@ -27,7 +27,8 @@ const RegisterSchema = z.object({
 });
 
 const LoginSchema = z.object({
-  email:    z.string().email("Email inválido"),
+  // accepts username OR e-mail
+  login:    z.string().min(1, "Usuário ou e-mail obrigatório"),
   password: z.string().min(1, "Senha obrigatória"),
 });
 
@@ -109,7 +110,17 @@ router.post("/login", async (req: Request, res: Response) => {
   const data = validateBody(LoginSchema, req.body, res);
   if (!data) return;
 
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.email, data.email)).limit(1);
+  // Accept username OR e-mail
+  const isEmail = data.login.includes("@");
+  const [user] = await db
+    .select()
+    .from(usersTable)
+    .where(
+      isEmail
+        ? eq(usersTable.email, data.login)
+        : eq(usersTable.username, data.login),
+    )
+    .limit(1);
   if (!user || !user.active) {
     res.status(401).json({ error: "Invalid credentials" });
     return;

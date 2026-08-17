@@ -2,7 +2,7 @@
  * Seed script — Idempotent. Safe to run multiple times.
  * Usage: pnpm --filter @workspace/api-server run seed
  *
- * Admin user: carlos.antraco@gmail.com / admin123@  (must change password on first login)
+ * Admin user: username=admin / 1234  (também acessível por carlos.antraco@gmail.com)
  * Professionals: carlos@barberhub.com, bruno@barberhub.com, fernanda@barberhub.com / prof123
  * Clients: joao@email.com, rafael@email.com, marina@email.com / client123
  */
@@ -30,7 +30,7 @@ async function hash(p: string) {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 async function upsertUser(values: {
-  name: string; email: string; passwordHash: string; phone: string;
+  name: string; email: string; username?: string; passwordHash: string; phone: string;
   role: "admin" | "professional" | "client"; mustChangePassword?: boolean;
 }) {
   const existing = await db.select().from(usersTable).where(eq(usersTable.email, values.email)).limit(1);
@@ -38,6 +38,7 @@ async function upsertUser(values: {
     const [updated] = await db.update(usersTable).set({
       name: values.name, passwordHash: values.passwordHash,
       phone: values.phone, role: values.role,
+      username: values.username ?? null,
       mustChangePassword: values.mustChangePassword ?? false,
     }).where(eq(usersTable.email, values.email)).returning();
     return updated!;
@@ -77,16 +78,16 @@ async function seed() {
   }
 
   // ── 2. ADMIN USER ────────────────────────────────────────────────────────────
-  // Forced password change on first login
   const adminUser = await upsertUser({
     name: "Carlos Antraco",
     email: "carlos.antraco@gmail.com",
-    passwordHash: await hash("admin123@"),
+    username: "admin",
+    passwordHash: await hash("1234"),
     phone: "5511999999999",
     role: "admin",
-    mustChangePassword: true,
+    mustChangePassword: false,
   });
-  console.log("  ✓ admin: carlos.antraco@gmail.com / admin123@ (troca obrigatória)");
+  console.log("  ✓ admin: usuario=admin / 1234  (ou carlos.antraco@gmail.com)");
 
   // ── 3. PROFESSIONAL USERS ───────────────────────────────────────────────────
   const userCarlos = await upsertUser({ name: "Carlos Silva", email: "carlos@barberhub.com", passwordHash: await hash("prof123"), phone: "5511988881111", role: "professional" });
@@ -245,7 +246,7 @@ async function seed() {
   // ── FIM ──────────────────────────────────────────────────────────────────────
   console.log("\n✅ Seed concluído com sucesso!");
   console.log("─────────────────────────────────────────────────");
-  console.log("  Admin:        carlos.antraco@gmail.com / admin123@  ⚠ trocar senha");
+  console.log("  Admin:        usuario=admin / 1234  (ou carlos.antraco@gmail.com)");
   console.log("  Barbeiros:    carlos@barberhub.com, bruno@barberhub.com / prof123");
   console.log("  Manicure:     fernanda@barberhub.com / prof123");
   console.log("  Clientes:     joao@email.com, rafael@email.com, marina@email.com / client123");

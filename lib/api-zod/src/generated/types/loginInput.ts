@@ -7,6 +7,7 @@
  */
 
 export interface LoginInput {
-  email: string;
+  /** Username or e-mail */
+  login: string;
   password: string;
 }

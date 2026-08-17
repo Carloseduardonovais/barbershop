@@ -8,6 +8,7 @@ export const usersTable = pgTable("users", {
   id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
+  username: text("username").unique(),
   passwordHash: text("password_hash").notNull(),
   phone: text("phone").notNull(),
   role: userRoleEnum("role").notNull().default("client"),
