@@ -29,7 +29,7 @@ app.use(
     origin(origin, callback) {
       // Same-origin / server-to-server requests have no origin
       if (!origin) return callback(null, true);
-      const replitPattern = /\.(repl\.co|replit\.dev|repl\.run)$/i;
+      const replitPattern = /\.(repl\.co|replit\.dev|repl\.run|replit\.app)$/i;
       if (replitPattern.test(origin)) return callback(null, true);
       if (ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
       // In development allow everything; in production be strict
