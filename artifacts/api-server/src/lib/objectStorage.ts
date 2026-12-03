@@ -37,6 +37,9 @@ function cfg() {
 }
 
 function authHeaders(key: string): Record<string, string> {
+  // New-style keys (sb_secret_...) are not JWTs: send only `apikey`.
+  // Legacy service_role keys are JWTs: send both headers.
+  if (key.startsWith('sb_')) return { apikey: key };
   return { Authorization: `Bearer ${key}`, apikey: key };
 }
 
