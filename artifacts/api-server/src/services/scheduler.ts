@@ -254,42 +254,41 @@ async function processReturnReminders(settings: { shopName: string }) {
   }
 }
 
-// ── Public: start scheduler ───────────────────────────────────────────────────
+// ── Public: job runners (used by node-cron locally and Netlify scheduled fn) ──
+
+export async function runReminderJob() {
+  const settings = await getSettings();
+  if (!settings?.whatsappEnabled) return;
+  await processReminders(settings, 24, "reminder_24h", 5);
+  await processReminders(settings, 1, "reminder_1h", 5);
+}
+
+export async function runBirthdayJob() {
+  const settings = await getSettings();
+  if (!settings?.whatsappEnabled) return;
+  await processBirthdayGreetings(settings);
+}
+
+export async function runReturnReminderJob() {
+  const settings = await getSettings();
+  if (!settings?.whatsappEnabled) return;
+  await processReturnReminders(settings);
+}
+
+// ── Public: start scheduler (long-running server only) ────────────────────────
 
 export function startScheduler() {
   // Appointment reminders — every 5 minutes
-  cron.schedule("*/5 * * * *", async () => {
-    try {
-      const settings = await getSettings();
-      if (!settings?.whatsappEnabled) return;
-      await processReminders(settings, 24, "reminder_24h", 5);
-      await processReminders(settings, 1, "reminder_1h", 5);
-    } catch (err) {
-      logger.error({ err }, "Reminder scheduler error");
-    }
-  });
-
+  cron.schedule("*/5 * * * *", () =>
+    runReminderJob().catch((err) => logger.error({ err }, "Reminder scheduler error")),
+  );
   // Birthday greetings — every day at 09:00
-  cron.schedule("0 9 * * *", async () => {
-    try {
-      const settings = await getSettings();
-      if (!settings?.whatsappEnabled) return;
-      await processBirthdayGreetings(settings);
-    } catch (err) {
-      logger.error({ err }, "Birthday scheduler error");
-    }
-  });
-
+  cron.schedule("0 9 * * *", () =>
+    runBirthdayJob().catch((err) => logger.error({ err }, "Birthday scheduler error")),
+  );
   // Return reminders — every Monday at 10:00
-  cron.schedule("0 10 * * 1", async () => {
-    try {
-      const settings = await getSettings();
-      if (!settings?.whatsappEnabled) return;
-      await processReturnReminders(settings);
-    } catch (err) {
-      logger.error({ err }, "Return reminder scheduler error");
-    }
-  });
-
+  cron.schedule("0 10 * * 1", () =>
+    runReturnReminderJob().catch((err) => logger.error({ err }, "Return reminder scheduler error")),
+  );
   logger.info("WhatsApp reminder scheduler started (every 5 minutes)");
 }

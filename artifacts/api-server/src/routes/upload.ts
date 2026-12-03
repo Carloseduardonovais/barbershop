@@ -34,19 +34,7 @@ router.post("/", requireAuth, upload.single("file"), async (req: Request, res: R
   }
 
   try {
-    const uploadURL = await objectStorageService.getObjectEntityUploadURL();
-    const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
-
-    // Upload file bytes directly to the presigned GCS URL
-    const gcsRes = await fetch(uploadURL, {
-      method: "PUT",
-      headers: { "Content-Type": req.file.mimetype },
-      body: req.file.buffer,
-    });
-
-    if (!gcsRes.ok) {
-      throw new Error(`GCS upload failed: ${gcsRes.status}`);
-    }
+    const objectPath = await objectStorageService.uploadBuffer(req.file.buffer, req.file.mimetype);
 
     // Return the serving URL (same base as api server, path via storage route)
     res.json({ url: `/api/storage${objectPath}`, objectPath });

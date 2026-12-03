@@ -10,7 +10,14 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const isLocal = /@(localhost|127\.0\.0\.1|helium)[:/]/.test(process.env.DATABASE_URL);
+
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  // Supabase/hosted Postgres require TLS; serverless → keep the pool small
+  ssl: isLocal ? undefined : { rejectUnauthorized: false },
+  max: Number(process.env.DB_POOL_MAX ?? 5),
+});
 export const db = drizzle(pool, { schema });
 
 export * from "./schema";

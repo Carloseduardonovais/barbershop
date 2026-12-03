@@ -1,0 +1,29 @@
+[build]
+  command = "pnpm --filter @workspace/barber-app run build && pnpm --filter @workspace/api-server run build:netlify"
+  publish = "artifacts/barber-app/dist/public"
+  functions = "netlify/functions-built"
+
+[build.environment]
+  NODE_VERSION = "22"
+  PNPM_VERSION = "10.34.9"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["pg-native", "pino-pretty"]
+
+# Lembretes de WhatsApp (a cada 5 min; aniversários/retorno filtrados no código)
+[functions."whatsapp-cron"]
+  schedule = "*/5 * * * *"
+
+# API Express → Netlify Function
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+# SPA fallback
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

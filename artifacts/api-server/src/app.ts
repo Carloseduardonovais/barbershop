@@ -1,7 +1,7 @@
 import express, { type Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator, type Options } from "express-rate-limit";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
@@ -44,8 +44,17 @@ app.use(
   }),
 );
 
+// Client IP: Netlify sends x-nf-client-connection-ip; serverless req.ip can be undefined
+const clientKey: Options["keyGenerator"] = (req) => {
+  const nf = req.headers["x-nf-client-connection-ip"];
+  const ip = (Array.isArray(nf) ? nf[0] : nf) ?? req.ip ?? "unknown";
+  return ipKeyGenerator(ip);
+};
+const limiterBase = { keyGenerator: clientKey, validate: { ip: false } } as const;
+
 // ── Global rate limiter (generous — 300 req/min per IP) ──────────────────────
 const globalLimiter = rateLimit({
+  ...limiterBase,
   windowMs: 60_000,
   max: 300,
   standardHeaders: true,
@@ -55,6 +64,7 @@ const globalLimiter = rateLimit({
 
 // ── Auth rate limiter (tight — 15 req/15 min per IP) ─────────────────────────
 const authLimiter = rateLimit({
+  ...limiterBase,
   windowMs: 15 * 60_000,
   max: 15,
   standardHeaders: true,
@@ -65,6 +75,7 @@ const authLimiter = rateLimit({
 
 // ── Upload rate limiter (20 req/min per IP) ──────────────────────────────────
 const uploadLimiter = rateLimit({
+  ...limiterBase,
   windowMs: 60_000,
   max: 20,
   standardHeaders: true,
