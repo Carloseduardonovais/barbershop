@@ -1,5 +1,6 @@
 // Bundles the Express API + scheduler into self-contained Netlify Functions.
-// Output: <repo>/netlify/functions-built/{api,whatsapp-cron}.mjs
+// Output: <repo>/netlify/functions-built/{api,whatsapp-cron}.js (CommonJS — Netlify's
+// bundler re-wraps functions as CJS, so ESM-only globals like import.meta break)
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,17 +22,9 @@ await build({
   platform: "node",
   target: "node20",
   bundle: true,
-  format: "esm",
+  format: "cjs",
   outdir,
-  outExtension: { ".js": ".mjs" },
+  outExtension: { ".js": ".js" },
   external: ["pg-native", "pino-pretty"],
   logLevel: "info",
-  banner: {
-    js: `import { createRequire as __cr } from 'node:module';
-import __p from 'node:path';
-import __u from 'node:url';
-globalThis.require = __cr(import.meta.url);
-globalThis.__filename = __u.fileURLToPath(import.meta.url);
-globalThis.__dirname = __p.dirname(globalThis.__filename);`,
-  },
 });
