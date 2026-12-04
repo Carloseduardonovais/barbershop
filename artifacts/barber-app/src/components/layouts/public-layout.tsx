@@ -4,6 +4,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { Scissors, LogOut, Menu, X, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { useGetSettings, getGetSettingsQueryKey } from '@workspace/api-client-react';
+import { useSiteContent, applyPrimaryColor } from '@/lib/site-content';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +18,24 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, logout } = useAuth();
   const [location] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { content } = useSiteContent();
+  const { data: settings } = useGetSettings({ query: { queryKey: getGetSettingsQueryKey() } });
+  const st = (settings ?? {}) as any;
+  useEffect(() => { applyPrimaryColor(content.theme.primaryColor); }, [content.theme.primaryColor]);
+
+  const ft = content.footer;
+  const shopName: string = st.shopName || 'Mk Barbershop Unissex';
+  const dayShort: Record<string, string> = { seg: 'Seg', ter: 'Ter', qua: 'Qua', qui: 'Qui', sex: 'Sex', sab: 'Sáb', dom: 'Dom' };
+  const days: string[] = st.businessDays ? String(st.businessDays).split(',').filter(Boolean) : [];
+  const contactLines = (ft.contactText
+    ? ft.contactText.split('\n')
+    : [st.address, st.whatsappNumber || st.phone, st.email]
+  ).filter(Boolean) as string[];
+  const hoursLines = ft.hoursText
+    ? ft.hoursText.split('\n').filter(Boolean)
+    : days.length
+      ? [`${days.map((d) => dayShort[d] ?? d).join(', ')}: ${st.openTime || '09:00'} - ${st.closeTime || '20:00'}`]
+      : [];
 
   // Close on Escape
   useEffect(() => {
@@ -179,11 +199,9 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           <div className="space-y-4">
             <Link href="/" className="flex items-center gap-2 text-primary">
               <Scissors className="h-5 w-5" aria-hidden="true" />
-              <span className="font-serif text-xl font-bold text-foreground">Mk Barbershop Unissex</span>
+              <span className="font-serif text-xl font-bold text-foreground">{shopName}</span>
             </Link>
-            <p className="text-sm text-muted-foreground">
-              A experiência premium de barbearia e cuidados pessoais, agora na palma da sua mão.
-            </p>
+            {ft.description && <p className="text-sm text-muted-foreground whitespace-pre-line">{ft.description}</p>}
           </div>
           <div>
             <h4 className="font-semibold mb-4">Links</h4>
@@ -193,25 +211,25 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               <li><Link href="/login" className="hover:text-primary">Login</Link></li>
             </ul>
           </div>
-          <div>
-            <h4 className="font-semibold mb-4">Contato</h4>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              <li>Rua Exemplo, 123 - Centro</li>
-              <li>(11) 99999-9999</li>
-              <li>contato@barberhub.com</li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="font-semibold mb-4">Horário</h4>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              <li>Seg - Sex: 09:00 - 20:00</li>
-              <li>Sáb: 08:00 - 18:00</li>
-              <li>Dom: Fechado</li>
-            </ul>
-          </div>
+          {contactLines.length > 0 && (
+            <div>
+              <h4 className="font-semibold mb-4">Contato</h4>
+              <ul className="space-y-2 text-sm text-muted-foreground">
+                {contactLines.map((l, i) => <li key={i} className="whitespace-pre-line">{l}</li>)}
+              </ul>
+            </div>
+          )}
+          {hoursLines.length > 0 && (
+            <div>
+              <h4 className="font-semibold mb-4">Horário</h4>
+              <ul className="space-y-2 text-sm text-muted-foreground">
+                {hoursLines.map((l, i) => <li key={i}>{l}</li>)}
+              </ul>
+            </div>
+          )}
         </div>
         <div className="container mx-auto px-4 mt-8 pt-8 border-t border-border text-center text-sm text-muted-foreground">
-          &copy; {new Date().getFullYear()} Mk Barbershop Unissex. Todos os direitos reservados.
+          {ft.copyright || <>&copy; {new Date().getFullYear()} {shopName}. Todos os direitos reservados.</>}
         </div>
       </footer>
     </div>

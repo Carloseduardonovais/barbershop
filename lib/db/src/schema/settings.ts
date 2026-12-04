@@ -1,4 +1,4 @@
-import { pgTable, text, boolean, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, boolean, integer, timestamp, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -23,6 +23,8 @@ export const settingsTable = pgTable("settings", {
   openTime: text("open_time").default("09:00"),
   closeTime: text("close_time").default("20:00"),
   businessDays: text("business_days").default("seg,ter,qua,qui,sex,sab"),
+  // Editable public-site content (texts, section order/visibility, theme, custom blocks)
+  siteContent: jsonb("site_content").$type<Record<string, unknown>>().notNull().default({}),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 

@@ -32,6 +32,7 @@ const AdminProfessionals   = lazy(() => import('@/pages/admin/professionals'));
 const AdminServices        = lazy(() => import('@/pages/admin/services'));
 const AdminInventory       = lazy(() => import('@/pages/admin/inventory'));
 const AdminSettings        = lazy(() => import('@/pages/admin/settings'));
+const AdminSiteEditor      = lazy(() => import('@/pages/admin/site-editor'));
 const AdminGallery         = lazy(() => import('@/pages/admin/gallery'));
 const AdminClientProfile   = lazy(() => import('@/pages/admin/client-profile'));
 const AdminFila            = lazy(() => import('@/pages/admin/fila'));
@@ -123,6 +124,11 @@ function Router() {
         <Route path="/admin/configuracoes">
           <AdminRoute>
             <AdminLayout><AdminSettings /></AdminLayout>
+          </AdminRoute>
+        </Route>
+        <Route path="/admin/site">
+          <AdminRoute>
+            <AdminLayout><AdminSiteEditor /></AdminLayout>
           </AdminRoute>
         </Route>
         <Route path="/admin/galeria">
