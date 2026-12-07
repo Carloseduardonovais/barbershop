@@ -181,7 +181,7 @@ function MovementHistory({ productId }: { productId: string }) {
 }
 
 // ─── Default form state ─────────────────────────────────────────────────────────
-const defaultForm = { name: '', category: '', type: 'product', description: '', imageUrl: '', sku: '', unit: 'un', minStock: '5', costPrice: '', salePrice: '', forSale: false, active: true };
+const defaultForm = { name: '', category: '', type: 'product', description: '', imageUrl: '', sku: '', unit: 'un', minStock: '5', stockQuantity: '0', costPrice: '', salePrice: '', forSale: false, active: true };
 
 const PRODUCT_TYPES = [
   { value: 'product',           label: 'Produto (uso geral)' },
@@ -252,9 +252,20 @@ export default function AdminEstoque() {
 
   // ── Mutations
   const saveProduct = useMutation({
-    mutationFn: (body: any) => editingProduct
-      ? customFetch(`/api/inventory/${editingProduct.id}`, { method: 'PUT', body: JSON.stringify(body) })
-      : customFetch('/api/inventory', { method: 'POST', body: JSON.stringify(body) }),
+    mutationFn: async (body: any) => {
+      const { stockQuantity, ...data } = body;
+      const saved: any = editingProduct
+        ? await customFetch(`/api/inventory/${editingProduct.id}`, { method: 'PUT', body: JSON.stringify(data) })
+        : await customFetch('/api/inventory', { method: 'POST', body: JSON.stringify(data) });
+      const current = editingProduct ? Number(editingProduct.stockQuantity) : 0;
+      if (Number.isFinite(stockQuantity) && stockQuantity >= 0 && stockQuantity !== current) {
+        await customFetch(`/api/inventory/${editingProduct?.id ?? saved.id}/movements`, {
+          method: 'POST',
+          body: JSON.stringify({ type: 'adjustment', quantity: stockQuantity, reason: editingProduct ? 'Ajuste manual (edição do produto)' : 'Estoque inicial' }),
+        });
+      }
+      return saved;
+    },
     onSuccess: () => { toast({ title: editingProduct ? 'Produto atualizado' : 'Produto cadastrado' }); setProductDialog(false); invalidate(); },
     onError: (e: any) => toast({ variant: 'destructive', title: 'Erro', description: e.message }),
   });
@@ -290,7 +301,7 @@ export default function AdminEstoque() {
   const openCreate = () => { setEditingProduct(null); setForm({ ...defaultForm }); setProductDialog(true); };
   const openEdit = (p: Product) => {
     setEditingProduct(p);
-    setForm({ name: p.name, category: p.category, type: p.type ?? 'product', description: p.description ?? '', imageUrl: p.imageUrl ?? '', sku: p.sku ?? '', unit: p.unit, minStock: String(p.minStock), costPrice: String(p.costPrice), salePrice: p.salePrice ? String(p.salePrice) : '', forSale: p.forSale, active: p.active });
+    setForm({ name: p.name, category: p.category, type: p.type ?? 'product', description: p.description ?? '', imageUrl: p.imageUrl ?? '', sku: p.sku ?? '', unit: p.unit, minStock: String(p.minStock), stockQuantity: String(p.stockQuantity), costPrice: String(p.costPrice), salePrice: p.salePrice ? String(p.salePrice) : '', forSale: p.forSale, active: p.active });
     setProductDialog(true);
   };
   const openMovement = (p: Product) => { setEditingProduct(p); setMovForm({ type: 'in', quantity: '1', reason: '' }); setMovementDialog(true); };
@@ -299,7 +310,7 @@ export default function AdminEstoque() {
     if (!form.name || !form.category || !form.unit || !form.costPrice) {
       toast({ variant: 'destructive', title: 'Preencha os campos obrigatórios' }); return;
     }
-    saveProduct.mutate({ ...form, minStock: Number(form.minStock), costPrice: Number(form.costPrice), salePrice: form.salePrice ? Number(form.salePrice) : null });
+    saveProduct.mutate({ ...form, minStock: Number(form.minStock), stockQuantity: form.stockQuantity === '' ? NaN : Number(form.stockQuantity), costPrice: Number(form.costPrice), salePrice: form.salePrice ? Number(form.salePrice) : null });
   };
 
   const handleSaveMovement = () => {
@@ -576,6 +587,12 @@ export default function AdminEstoque() {
                 <Label>Estoque mínimo</Label>
                 <Input type="number" min="0" value={form.minStock} onChange={e => setForm(f => ({ ...f, minStock: e.target.value }))} />
               </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label>{editingProduct ? 'Estoque atual' : 'Estoque inicial'} ({form.unit})</Label>
+              <Input type="number" step="0.01" min="0" value={form.stockQuantity} onChange={e => setForm(f => ({ ...f, stockQuantity: e.target.value }))} />
+              {editingProduct && <p className="text-xs text-muted-foreground">Alterar este valor registra um ajuste no histórico de movimentações.</p>}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
