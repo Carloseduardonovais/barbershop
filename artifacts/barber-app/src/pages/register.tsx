@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
+import { useT } from '@/lib/use-t';
 import { Loader2, Eye, EyeOff } from 'lucide-react';
 
 const registerSchema = z.object({
@@ -26,6 +27,7 @@ export default function RegisterPage() {
   const [, setLocation] = useLocation();
   const { register } = useAuth();
   const { toast } = useToast();
+  const { t } = useT();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -40,13 +42,13 @@ export default function RegisterPage() {
     try {
       const { confirmPassword: _c, ...registerData } = data;
       await register(registerData);
-      toast({ title: 'Conta criada com sucesso!' });
+      toast({ title: t('Conta criada com sucesso!') });
       setLocation('/my-appointments');
     } catch (error: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Erro ao criar conta',
-        description: (error as Error).message || 'Verifique os dados e tente novamente.',
+        title: t('Erro ao criar conta'),
+        description: (error as Error).message || t('Verifique os dados e tente novamente.'),
       });
     } finally {
       setIsSubmitting(false);
@@ -57,48 +59,48 @@ export default function RegisterPage() {
     <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center p-4 py-12">
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-serif">Crie sua conta</CardTitle>
+          <CardTitle className="text-2xl font-serif">{t('Crie sua conta')}</CardTitle>
           <CardDescription>
-            Preencha seus dados para agendar horários
+            {t('Preencha seus dados para agendar horários')}
           </CardDescription>
         </CardHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="reg-name">Nome completo</Label>
+              <Label htmlFor="reg-name">{t('Nome completo')}</Label>
               <Input
                 id="reg-name"
                 autoComplete="name"
-                placeholder="João da Silva"
+                placeholder={t('João da Silva')}
                 {...form.register('name')}
                 aria-invalid={!!form.formState.errors.name}
                 aria-describedby={form.formState.errors.name ? 'name-error' : undefined}
                 className={form.formState.errors.name ? 'border-destructive' : ''}
               />
               {form.formState.errors.name && (
-                <p id="name-error" role="alert" className="text-sm text-destructive">{form.formState.errors.name.message}</p>
+                <p id="name-error" role="alert" className="text-sm text-destructive">{t(form.formState.errors.name.message ?? '')}</p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="reg-email">Email</Label>
+              <Label htmlFor="reg-email">{t('Email')}</Label>
               <Input
                 id="reg-email"
                 type="email"
                 autoComplete="email"
-                placeholder="nome@exemplo.com"
+                placeholder={t('nome@exemplo.com')}
                 {...form.register('email')}
                 aria-invalid={!!form.formState.errors.email}
                 aria-describedby={form.formState.errors.email ? 'reg-email-error' : undefined}
                 className={form.formState.errors.email ? 'border-destructive' : ''}
               />
               {form.formState.errors.email && (
-                <p id="reg-email-error" role="alert" className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+                <p id="reg-email-error" role="alert" className="text-sm text-destructive">{t(form.formState.errors.email.message ?? '')}</p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="reg-phone">Telefone / WhatsApp</Label>
+              <Label htmlFor="reg-phone">{t('Telefone / WhatsApp')}</Label>
               <Input
                 id="reg-phone"
                 type="tel"
@@ -110,12 +112,12 @@ export default function RegisterPage() {
                 className={form.formState.errors.phone ? 'border-destructive' : ''}
               />
               {form.formState.errors.phone && (
-                <p id="phone-error" role="alert" className="text-sm text-destructive">{form.formState.errors.phone.message}</p>
+                <p id="phone-error" role="alert" className="text-sm text-destructive">{t(form.formState.errors.phone.message ?? '')}</p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="reg-password">Senha</Label>
+              <Label htmlFor="reg-password">{t('Senha')}</Label>
               <div className="relative">
                 <Input
                   id="reg-password"
@@ -129,21 +131,21 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(v => !v)}
-                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  aria-label={showPassword ? t('Ocultar senha') : t('Mostrar senha')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
               {form.formState.errors.password ? (
-                <p id="reg-password-error" role="alert" className="text-sm text-destructive">{form.formState.errors.password.message}</p>
+                <p id="reg-password-error" role="alert" className="text-sm text-destructive">{t(form.formState.errors.password.message ?? '')}</p>
               ) : (
-                <p id="password-hint" className="text-xs text-muted-foreground">Mínimo de 6 caracteres</p>
+                <p id="password-hint" className="text-xs text-muted-foreground">{t('Mínimo de 6 caracteres')}</p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="reg-confirm">Confirmar senha</Label>
+              <Label htmlFor="reg-confirm">{t('Confirmar senha')}</Label>
               <div className="relative">
                 <Input
                   id="reg-confirm"
@@ -157,26 +159,26 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setShowConfirm(v => !v)}
-                  aria-label={showConfirm ? 'Ocultar confirmação' : 'Mostrar confirmação'}
+                  aria-label={showConfirm ? t('Ocultar confirmação') : t('Mostrar confirmação')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
               {form.formState.errors.confirmPassword && (
-                <p id="confirm-error" role="alert" className="text-sm text-destructive">{form.formState.errors.confirmPassword.message}</p>
+                <p id="confirm-error" role="alert" className="text-sm text-destructive">{t(form.formState.errors.confirmPassword.message ?? '')}</p>
               )}
             </div>
           </CardContent>
           <CardFooter className="flex flex-col space-y-4">
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Criar Conta
+              {t('Criar Conta')}
             </Button>
             <div className="text-center text-sm text-muted-foreground">
-              Já tem uma conta?{' '}
+              {t('Já tem uma conta?')}{' '}
               <Link href="/login" className="text-primary hover:underline font-medium">
-                Faça login
+                {t('Faça login')}
               </Link>
             </div>
           </CardFooter>

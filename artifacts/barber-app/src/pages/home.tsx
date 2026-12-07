@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { customFetch } from '@workspace/api-client-react';
 import { useEffect, Fragment, type ReactNode } from 'react';
 import { useSiteContent, applyPrimaryColor, type CustomSection } from '@/lib/site-content';
+import { useT } from '@/lib/use-t';
 
 type GalleryItem = { id: string; url: string; caption: string | null; sortOrder: number; active: boolean; createdAt: string };
 
@@ -55,6 +56,8 @@ export default function HomePage() {
   });
 
   const { content: c } = useSiteContent();
+  const { content: rawC } = useSiteContent(true);
+  const { t, tr, lang } = useT();
   useEffect(() => { applyPrimaryColor(c.theme.primaryColor); }, [c.theme.primaryColor]);
   const sec = c.sections;
 
@@ -78,8 +81,8 @@ export default function HomePage() {
   // Settings helpers (fully from API — no hardcoded fallbacks)
   const s = settings as any;
   const shopName       = s?.shopName || '';
-  const slogan         = s?.slogan || '';
-  const brandTagline   = s?.brandTagline || '';
+  const slogan         = lang === 'es' ? (rawC.es.hero.slogan || tr(s?.slogan)) : (s?.slogan || '');
+  const brandTagline   = lang === 'es' ? (rawC.es.hero.brandTagline || tr(s?.brandTagline)) : (s?.brandTagline || '');
   const logoUrl        = s?.logoUrl || null;
   const heroImageUrl   = s?.heroImageUrl || null;
   const address        = s?.address || '';
@@ -92,8 +95,8 @@ export default function HomePage() {
   const businessDaysList: string[] = s?.businessDays ? s.businessDays.split(',').filter(Boolean) : [];
 
   const dayLabels: Record<string, string> = {
-    seg: 'Segunda-feira', ter: 'Terça-feira', qua: 'Quarta-feira',
-    qui: 'Quinta-feira',  sex: 'Sexta-feira', sab: 'Sábado', dom: 'Domingo',
+    seg: t('Segunda-feira'), ter: t('Terça-feira'), qua: t('Quarta-feira'),
+    qui: t('Quinta-feira'),  sex: t('Sexta-feira'), sab: t('Sábado'), dom: t('Domingo'),
   };
 
   const builtin: Record<string, ReactNode> = {
@@ -114,7 +117,7 @@ export default function HomePage() {
                   {/* service image */}
                   {(service as any).imageUrl ? (
                     <div className="h-40 overflow-hidden bg-muted">
-                      <img src={(service as any).imageUrl} alt={service.name} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                      <img src={(service as any).imageUrl} alt={tr(service.name)} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                     </div>
                   ) : null}
                   <div className="p-6 flex flex-col flex-1">
@@ -124,9 +127,9 @@ export default function HomePage() {
                       </div>
                       <span className="text-primary font-bold text-lg">{fmt(service.price)}</span>
                     </div>
-                    <h3 className="font-bold text-lg mb-1">{service.name}</h3>
+                    <h3 className="font-bold text-lg mb-1">{tr(service.name)}</h3>
                     {service.description && (
-                      <p className="text-muted-foreground text-sm leading-relaxed flex-1 mb-4">{service.description}</p>
+                      <p className="text-muted-foreground text-sm leading-relaxed flex-1 mb-4">{tr(service.description)}</p>
                     )}
                     <div className="flex items-center justify-between mt-auto pt-3 border-t border-border">
                       <span className="text-xs text-muted-foreground flex items-center gap-1">
@@ -134,7 +137,7 @@ export default function HomePage() {
                       </span>
                       <Button asChild variant="ghost" size="sm" className="h-8 text-xs hover:text-primary px-3">
                         <Link href={`/booking?service=${service.id}`}>
-                          Agendar <ChevronRight className="ml-0.5 h-3 w-3" />
+                          {t('Agendar')} <ChevronRight className="ml-0.5 h-3 w-3" />
                         </Link>
                       </Button>
                     </div>
@@ -174,7 +177,7 @@ export default function HomePage() {
                 <div key={item} className={`rounded-2xl border-2 border-dashed border-border bg-[#111] flex flex-col items-center justify-center p-6 text-center group ${i === 0 ? 'col-span-2 row-span-2' : ''}`}>
                   <ImageIcon className="h-10 w-10 text-muted-foreground opacity-30 mb-3" />
                   <p className="text-muted-foreground text-xs font-mono opacity-60 group-hover:opacity-100 transition-opacity">
-                    [ Adicione fotos pelo painel administrativo ]
+                    {t('[ Adicione fotos pelo painel administrativo ]')}
                   </p>
                 </div>
               ))}
@@ -194,7 +197,7 @@ export default function HomePage() {
               {Object.entries(regularGroups).map(([category, items]) => (
                 <div key={category} className="max-w-5xl mx-auto">
                   <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground mb-6 flex items-center gap-2">
-                    <span className="w-6 h-px bg-border" /> {category} <span className="flex-1 h-px bg-border" />
+                    <span className="w-6 h-px bg-border" /> {tr(category)} <span className="flex-1 h-px bg-border" />
                   </h3>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                     {items.map((p, i) => (
@@ -203,14 +206,14 @@ export default function HomePage() {
                       >
                         <div className="h-32 w-full rounded-xl bg-muted mb-4 overflow-hidden flex items-center justify-center">
                           {(p as any).imageUrl ? (
-                            <img src={(p as any).imageUrl} alt={p.name} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                            <img src={(p as any).imageUrl} alt={tr(p.name)} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                           ) : (
                             <Package className="h-8 w-8 text-primary/40" />
                           )}
                         </div>
-                        <p className="font-semibold text-sm mb-1 leading-tight flex-1">{p.name}</p>
+                        <p className="font-semibold text-sm mb-1 leading-tight flex-1">{tr(p.name)}</p>
                         <p className="text-primary text-sm font-bold">{fmt(p.salePrice ?? p.costPrice)}</p>
-                        {(p as any).description && <p className="text-muted-foreground text-xs mt-2 line-clamp-2">{(p as any).description}</p>}
+                        {(p as any).description && <p className="text-muted-foreground text-xs mt-2 line-clamp-2">{tr((p as any).description)}</p>}
                       </motion.div>
                     ))}
                   </div>
@@ -231,7 +234,7 @@ export default function HomePage() {
               {Object.entries(foodGroups).map(([category, items]) => (
                 <div key={category} className="max-w-5xl mx-auto">
                   <h3 className="font-bold text-sm uppercase tracking-widest text-muted-foreground mb-6 flex items-center gap-2">
-                    <span className="w-6 h-px bg-border" /> {category} <span className="flex-1 h-px bg-border" />
+                    <span className="w-6 h-px bg-border" /> {tr(category)} <span className="flex-1 h-px bg-border" />
                   </h3>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
                     {items.map((p, i) => (
@@ -240,14 +243,14 @@ export default function HomePage() {
                       >
                         <div className="h-32 w-full rounded-xl bg-muted mb-4 overflow-hidden flex items-center justify-center">
                           {(p as any).imageUrl ? (
-                            <img src={(p as any).imageUrl} alt={p.name} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                            <img src={(p as any).imageUrl} alt={tr(p.name)} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                           ) : (
                             <Cake className="h-8 w-8 text-primary/40" />
                           )}
                         </div>
-                        <p className="font-semibold text-sm mb-1 leading-tight">{p.name}</p>
+                        <p className="font-semibold text-sm mb-1 leading-tight">{tr(p.name)}</p>
                         <p className="text-primary text-sm font-bold">{fmt(p.salePrice ?? p.costPrice)}</p>
-                        {(p as any).description && <p className="text-muted-foreground text-xs mt-1 line-clamp-2">{(p as any).description}</p>}
+                        {(p as any).description && <p className="text-muted-foreground text-xs mt-1 line-clamp-2">{tr((p as any).description)}</p>}
                       </motion.div>
                     ))}
                   </div>
@@ -294,7 +297,7 @@ export default function HomePage() {
                         <div key={id} className="flex justify-between text-sm items-center">
                           <span className="text-muted-foreground">{label}</span>
                           <span className={!isOpen ? 'text-destructive font-medium' : 'font-medium'}>
-                            {isOpen ? `${openTime} – ${closeTime}` : 'Fechado'}
+                            {isOpen ? `${openTime} – ${closeTime}` : t('Fechado')}
                           </span>
                         </div>
                       );
@@ -379,7 +382,7 @@ export default function HomePage() {
               <img src={logoUrl} alt={shopName} className="h-16 w-16 rounded-xl object-cover mx-auto mb-6 ring-2 ring-white/20 shadow-xl" />
             )}
             <h2 className="font-serif text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-5 leading-tight">
-              {sec.cta.title || slogan || 'Pronto para o seu melhor visual?'}
+              {sec.cta.title || slogan || t('Pronto para o seu melhor visual?')}
             </h2>
             {(sec.cta.subtitle || brandTagline) && (
               <p className="text-white/80 text-lg mb-10 max-w-md mx-auto font-light whitespace-pre-line">{sec.cta.subtitle || brandTagline}</p>

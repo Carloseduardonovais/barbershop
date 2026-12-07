@@ -11,6 +11,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ImageUpload } from '@/components/ImageUpload';
 import { useToast } from '@/hooks/use-toast';
+import { useLang } from '@/lib/i18n';
+import { SpanishPanel } from '@/pages/admin/site-editor-es';
 import {
   ArrowDown, ArrowUp, Eye, EyeOff, ExternalLink, Loader2, Monitor, Palette, Plus,
   RotateCcw, Save, Smartphone, Trash2, Type, LayoutList,
@@ -39,7 +41,13 @@ function Field({ label, value, onChange, multiline, placeholder, hint }: {
 }
 
 export default function AdminSiteEditor() {
-  const { content: saved, isLoading } = useSiteContent();
+  const { content: saved, isLoading } = useSiteContent(true);
+  const [textLang, setTextLang] = useState<'pt' | 'es'>('pt');
+  const { lang: siteLang, setLang: setSiteLang } = useLang();
+  const initialLang = useRef(siteLang);
+  // A pré-visualização acompanha o idioma escolhido nos botões 🇧🇷/🇪🇸 do editor
+  useEffect(() => { setSiteLang(textLang); }, [textLang, setSiteLang]);
+  useEffect(() => () => setSiteLang(initialLang.current), [setSiteLang]);
   const qc = useQueryClient();
   const { toast } = useToast();
   const [draft, setDraft] = useState<SiteContent | null>(null);
@@ -209,9 +217,16 @@ export default function AdminSiteEditor() {
 
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-lg"><Type className="h-5 w-5 text-primary" /> Textos</CardTitle>
+              <CardTitle className="flex items-center justify-between gap-2 text-lg">
+                <span className="flex items-center gap-2"><Type className="h-5 w-5 text-primary" /> Textos</span>
+                <span className="flex gap-1">
+                  <Button size="sm" variant={textLang === 'pt' ? 'secondary' : 'ghost'} onClick={() => setTextLang('pt')}>🇧🇷 Português</Button>
+                  <Button size="sm" variant={textLang === 'es' ? 'secondary' : 'ghost'} onClick={() => setTextLang('es')}>🇪🇸 Español</Button>
+                </span>
+              </CardTitle>
             </CardHeader>
             <CardContent>
+              {textLang === 'es' ? <SpanishPanel draft={draft} update={update} /> : (
               <Accordion type="multiple" className="w-full">
                 <AccordionItem value="hero">
                   <AccordionTrigger>Topo (banner)</AccordionTrigger>
@@ -305,6 +320,7 @@ export default function AdminSiteEditor() {
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
+              )}
               <Button variant="ghost" size="sm" className="mt-4 text-muted-foreground" onClick={() => { if (confirm('Voltar todos os textos, seções e cores ao padrão? (só vale depois de salvar)')) setDraft(clone(DEFAULT_SITE_CONTENT)); }}>
                 <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Restaurar padrão
               </Button>

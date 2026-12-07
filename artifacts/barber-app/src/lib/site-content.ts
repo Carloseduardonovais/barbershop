@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { customFetch } from '@workspace/api-client-react';
+import { useLang, type Lang } from '@/lib/i18n';
 
 export type BuiltinSectionId = 'services' | 'gallery' | 'products' | 'food' | 'contact' | 'cta';
 
@@ -27,6 +28,19 @@ export interface CustomSection {
   buttonLabel: string;
   buttonLink: string;
   background: 'default' | 'card' | 'primary';
+}
+
+/** Traduções para espanhol dos textos editáveis (vazio = usa o texto em português). */
+export interface SpanishLayer {
+  hero: { primaryButton: string; secondaryButton: string; slogan: string; brandTagline: string };
+  sections: Record<BuiltinSectionId, { eyebrow: string; title: string; subtitle: string }>;
+  food: { noticeTitle: string; noticeText: string; noticeButton: string };
+  contact: { hoursTitle: string; addressTitle: string; phoneTitle: string; socialTitle: string };
+  cta: { button: string };
+  footer: { description: string; contactText: string; hoursText: string; copyright: string };
+  custom: Record<string, { eyebrow: string; title: string; text: string; buttonLabel: string }>;
+  /** Texto em português (serviços, produtos, categorias…) → espanhol. */
+  dict: Record<string, string>;
 }
 
 export interface SiteContent {
@@ -60,6 +74,7 @@ export interface SiteContent {
     copyright: string;   // empty → "© <ano> <nome>. Todos os direitos reservados."
   };
   customSections: CustomSection[];
+  es: SpanishLayer;
   /** Render order of builtin + custom section ids (hero is always first). */
   order: string[];
 }
@@ -113,6 +128,42 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     copyright: '',
   },
   customSections: [],
+  es: {
+    hero: { primaryButton: 'Reservar cita ahora', secondaryButton: 'Ver servicios', slogan: '', brandTagline: '' },
+    sections: {
+      services: { eyebrow: 'Lo que ofrecemos', title: 'Nuestros servicios', subtitle: '' },
+      gallery: { eyebrow: 'Nuestro trabajo', title: 'Galería', subtitle: '' },
+      products: { eyebrow: 'Tienda', title: 'Productos', subtitle: '' },
+      food: {
+        eyebrow: 'Sabores de América',
+        title: 'Alimentos y bebidas',
+        subtitle: 'Productos auténticos disponibles para retirar en la tienda. ¡Resérvalos junto con tu cita!',
+      },
+      contact: { eyebrow: 'Ven a visitarnos', title: 'Horarios y contacto', subtitle: '' },
+      cta: { eyebrow: '', title: '', subtitle: '' },
+    },
+    food: {
+      noticeTitle: 'Encarga con anticipación',
+      noticeText:
+        'Al reservar tu cita, indica en el campo de observaciones qué productos deseas apartar. Los tendremos separados para que los retires en la tienda el día de tu atención.',
+      noticeButton: 'Reservar cita y apartar',
+    },
+    contact: {
+      hoursTitle: 'Horario de atención',
+      addressTitle: 'Dirección',
+      phoneTitle: 'WhatsApp / Teléfono',
+      socialTitle: 'Redes sociales',
+    },
+    cta: { button: 'Reservar cita ahora' },
+    footer: {
+      description: 'La experiencia premium de barbería y cuidado personal, ahora en la palma de tu mano.',
+      contactText: '',
+      hoursText: '',
+      copyright: '',
+    },
+    custom: {},
+    dict: {},
+  },
   order: ['services', 'gallery', 'products', 'food', 'contact', 'cta'],
 };
 
@@ -141,6 +192,8 @@ export function normalizeSiteContent(raw: unknown): SiteContent {
   const order = (Array.isArray(c.order) ? c.order : []).filter((id, i, a) => known.has(id) && a.indexOf(id) === i);
   for (const id of known) if (!order.includes(id)) order.push(id);
   c.order = order;
+  if (!isObj(c.es.custom)) c.es.custom = {};
+  if (!isObj(c.es.dict)) c.es.dict = {};
   return c;
 }
 
@@ -171,7 +224,34 @@ function readDraft(): unknown {
   try { return JSON.parse(localStorage.getItem(PREVIEW_DRAFT_KEY) ?? 'null') ?? undefined; } catch { return undefined; }
 }
 
-export function useSiteContent() {
+/** Aplica as traduções em espanhol por cima do conteúdo em português (campo vazio = mantém o português). */
+export function localizeContent(c: SiteContent, lang: Lang): SiteContent {
+  if (lang !== 'es') return c;
+  const e = c.es;
+  const pick = (es: string | undefined, pt: string) => (es && es.trim() ? es : pt);
+  const out: SiteContent = JSON.parse(JSON.stringify(c));
+  out.hero.primaryButton = pick(e.hero.primaryButton, c.hero.primaryButton);
+  out.hero.secondaryButton = pick(e.hero.secondaryButton, c.hero.secondaryButton);
+  for (const id of Object.keys(c.sections) as BuiltinSectionId[]) {
+    out.sections[id].eyebrow = pick(e.sections[id]?.eyebrow, c.sections[id].eyebrow);
+    out.sections[id].title = pick(e.sections[id]?.title, c.sections[id].title);
+    out.sections[id].subtitle = pick(e.sections[id]?.subtitle, c.sections[id].subtitle);
+  }
+  for (const k of Object.keys(c.food) as (keyof SiteContent['food'])[]) out.food[k] = pick(e.food[k], c.food[k]);
+  for (const k of Object.keys(c.contact) as (keyof SiteContent['contact'])[]) out.contact[k] = pick(e.contact[k], c.contact[k]);
+  out.cta.button = pick(e.cta.button, c.cta.button);
+  for (const k of Object.keys(c.footer) as (keyof SiteContent['footer'])[]) out.footer[k] = pick(e.footer[k], c.footer[k]);
+  out.customSections = c.customSections.map((s) => {
+    const t = e.custom[s.id];
+    return t
+      ? { ...s, eyebrow: pick(t.eyebrow, s.eyebrow), title: pick(t.title, s.title), text: pick(t.text, s.text), buttonLabel: pick(t.buttonLabel, s.buttonLabel) }
+      : s;
+  });
+  return out;
+}
+
+/** raw=true devolve o conteúdo em português + camada es (usado pelo editor); senão já vem traduzido. */
+export function useSiteContent(raw = false) {
   const q = useQuery({
     queryKey: SITE_CONTENT_QUERY_KEY,
     queryFn: () => customFetch<unknown>('/api/site-content'),
@@ -185,7 +265,9 @@ export function useSiteContent() {
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
-  return { ...q, content: normalizeSiteContent(draft ?? q.data) };
+  const { lang } = useLang();
+  const normalized = normalizeSiteContent(draft ?? q.data);
+  return { ...q, content: raw ? normalized : localizeContent(normalized, lang) };
 }
 
 // ── Theme color ──────────────────────────────────────────────────────────────

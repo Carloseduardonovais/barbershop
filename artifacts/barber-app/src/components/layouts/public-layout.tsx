@@ -4,6 +4,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { Scissors, LogOut, Menu, X, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import { useT } from '@/lib/use-t';
 import { useGetSettings, getGetSettingsQueryKey } from '@workspace/api-client-react';
 import { useSiteContent, applyPrimaryColor } from '@/lib/site-content';
 import {
@@ -19,13 +21,14 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { content } = useSiteContent();
+  const { t, lang, tr } = useT();
   const { data: settings } = useGetSettings({ query: { queryKey: getGetSettingsQueryKey() } });
   const st = (settings ?? {}) as any;
   useEffect(() => { applyPrimaryColor(content.theme.primaryColor); }, [content.theme.primaryColor]);
 
   const ft = content.footer;
   const shopName: string = st.shopName || 'Mk Barbershop Unissex';
-  const dayShort: Record<string, string> = { seg: 'Seg', ter: 'Ter', qua: 'Qua', qui: 'Qui', sex: 'Sex', sab: 'Sáb', dom: 'Dom' };
+  const dayShort: Record<string, string> = { seg: t('Seg'), ter: t('Ter'), qua: t('Qua'), qui: t('Qui'), sex: t('Sex'), sab: t('Sáb'), dom: t('Dom') };
   const days: string[] = st.businessDays ? String(st.businessDays).split(',').filter(Boolean) : [];
   const contactLines = (ft.contactText
     ? ft.contactText.split('\n')
@@ -55,9 +58,9 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => { setMobileMenuOpen(false); }, [location]);
 
   const navLinks = [
-    { href: '/', label: 'Início' },
-    { href: '/#services', label: 'Serviços' },
-    { href: '/#professionals', label: 'Profissionais' },
+    { href: '/', label: t('Início') },
+    { href: '/#services', label: t('Serviços') },
+    { href: '/#professionals', label: t('Profissionais') },
   ];
 
   return (
@@ -71,7 +74,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-3">
             {/* Desktop nav */}
-            <nav className="hidden md:flex items-center gap-6 text-sm font-medium mr-4" aria-label="Navegação principal">
+            <nav className="hidden md:flex items-center gap-6 text-sm font-medium mr-4" aria-label={t('Navegação principal')}>
               {navLinks.map(l => (
                 <Link
                   key={l.href}
@@ -85,7 +88,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
             </nav>
 
             <Button asChild variant="default" className="hidden sm:flex font-semibold shadow-md">
-              <Link href="/booking">Agendar Agora</Link>
+              <Link href="/booking">{t('Agendar Agora')}</Link>
             </Button>
 
             {isAuthenticated ? (
@@ -109,17 +112,17 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
                   <DropdownMenuSeparator />
                   {user?.role === 'admin' && (
                     <DropdownMenuItem asChild>
-                      <Link href="/admin">Painel Admin</Link>
+                      <Link href="/admin">{t('Painel Admin')}</Link>
                     </DropdownMenuItem>
                   )}
                   {user?.role === 'professional' && (
                     <DropdownMenuItem asChild>
-                      <Link href="/professional">Minha Agenda</Link>
+                      <Link href="/professional">{t('Minha Agenda')}</Link>
                     </DropdownMenuItem>
                   )}
                   {user?.role === 'client' && (
                     <DropdownMenuItem asChild>
-                      <Link href="/my-appointments">Meus Agendamentos</Link>
+                      <Link href="/my-appointments">{t('Meus Agendamentos')}</Link>
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
@@ -128,16 +131,17 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
                     onClick={() => logout()}
                   >
                     <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
-                    <span>Sair</span>
+                    <span>{t('Sair')}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
               <Button asChild variant="ghost" size="sm" className="hidden sm:flex">
-                <Link href="/login">Entrar</Link>
+                <Link href="/login">{t('Entrar')}</Link>
               </Button>
             )}
 
+            <LanguageSwitcher />
             <ThemeToggle />
 
             {/* Mobile menu button */}
@@ -145,7 +149,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               variant="ghost"
               size="icon"
               className="md:hidden"
-              aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+              aria-label={mobileMenuOpen ? t('Fechar menu') : t('Abrir menu')}
               aria-expanded={mobileMenuOpen}
               aria-controls="public-mobile-menu"
               onClick={() => setMobileMenuOpen(v => !v)}
@@ -161,7 +165,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
         {mobileMenuOpen && (
           <nav
             id="public-mobile-menu"
-            aria-label="Menu mobile"
+            aria-label={t('Menu mobile')}
             className="md:hidden border-t border-border bg-background"
           >
             <div className="container mx-auto px-4 py-4 flex flex-col gap-2">
@@ -177,11 +181,11 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               ))}
               <div className="pt-2 border-t border-border flex flex-col gap-2">
                 <Button asChild variant="default" className="w-full">
-                  <Link href="/booking">Agendar Agora</Link>
+                  <Link href="/booking">{t('Agendar Agora')}</Link>
                 </Button>
                 {!isAuthenticated && (
                   <Button asChild variant="outline" className="w-full">
-                    <Link href="/login">Entrar</Link>
+                    <Link href="/login">{t('Entrar')}</Link>
                   </Button>
                 )}
               </div>
@@ -204,16 +208,16 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
             {ft.description && <p className="text-sm text-muted-foreground whitespace-pre-line">{ft.description}</p>}
           </div>
           <div>
-            <h4 className="font-semibold mb-4">Links</h4>
+            <h4 className="font-semibold mb-4">{t('Links')}</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              <li><Link href="/" className="hover:text-primary">Início</Link></li>
-              <li><Link href="/booking" className="hover:text-primary">Agendar</Link></li>
-              <li><Link href="/login" className="hover:text-primary">Login</Link></li>
+              <li><Link href="/" className="hover:text-primary">{t('Início')}</Link></li>
+              <li><Link href="/booking" className="hover:text-primary">{t('Agendar')}</Link></li>
+              <li><Link href="/login" className="hover:text-primary">{t('Login')}</Link></li>
             </ul>
           </div>
           {contactLines.length > 0 && (
             <div>
-              <h4 className="font-semibold mb-4">Contato</h4>
+              <h4 className="font-semibold mb-4">{t('Contato')}</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 {contactLines.map((l, i) => <li key={i} className="whitespace-pre-line">{l}</li>)}
               </ul>
@@ -221,7 +225,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           )}
           {hoursLines.length > 0 && (
             <div>
-              <h4 className="font-semibold mb-4">Horário</h4>
+              <h4 className="font-semibold mb-4">{t('Horário')}</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 {hoursLines.map((l, i) => <li key={i}>{l}</li>)}
               </ul>
@@ -229,7 +233,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           )}
         </div>
         <div className="container mx-auto px-4 mt-8 pt-8 border-t border-border text-center text-sm text-muted-foreground">
-          {ft.copyright || <>&copy; {new Date().getFullYear()} {shopName}. Todos os direitos reservados.</>}
+          {ft.copyright || <>&copy; {new Date().getFullYear()} {shopName}. {t('Todos os direitos reservados.')}</>}
         </div>
       </footer>
     </div>
