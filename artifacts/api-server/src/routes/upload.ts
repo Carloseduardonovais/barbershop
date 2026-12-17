@@ -6,7 +6,7 @@
  *   3. Return the serving URL
  */
 import { Router, type Request, type Response } from "express";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, requireAdmin } from "../middlewares/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
 import multer from "multer";
 
@@ -27,7 +27,7 @@ const upload = multer({
 });
 
 // POST /api/upload
-router.post("/", requireAuth, upload.single("file"), async (req: Request, res: Response) => {
+router.post("/", requireAuth, requireAdmin, upload.single("file"), async (req: Request, res: Response) => {
   if (!req.file) {
     res.status(400).json({ error: "No file provided" });
     return;

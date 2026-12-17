@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { waitingListTable, servicesTable, professionalsTable, usersTable } from "@workspace/db";
 import { eq, and, inArray, sql, desc } from "drizzle-orm";
-import { requireAuth, requireAdmin } from "../middlewares/auth";
+import { requireAuth, requireAdmin, requireProfessional } from "../middlewares/auth";
 
 const router = Router();
 
@@ -40,7 +40,7 @@ async function waitingDto(entry: typeof waitingListTable.$inferSelect) {
 }
 
 // GET /api/waiting-list  — active queue (waiting + called + serving)
-router.get("/", requireAuth, async (req: Request, res: Response) => {
+router.get("/", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const { all } = req.query;
   const rows = all === "true"
     ? await db.select().from(waitingListTable).orderBy(waitingListTable.position, waitingListTable.createdAt)
@@ -52,7 +52,7 @@ router.get("/", requireAuth, async (req: Request, res: Response) => {
 });
 
 // POST /api/waiting-list  — add person to queue
-router.post("/", requireAuth, async (req: Request, res: Response) => {
+router.post("/", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const { name, phone, professionalId, serviceId, notes } = req.body;
   if (!name) { res.status(400).json({ error: "name is required" }); return; }
 
@@ -71,7 +71,7 @@ router.post("/", requireAuth, async (req: Request, res: Response) => {
 });
 
 // PATCH /api/waiting-list/:id/call  — call a person (→ called)
-router.patch("/:id/call", requireAuth, async (req: Request, res: Response) => {
+router.patch("/:id/call", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const [entry] = await db.select().from(waitingListTable).where(eq(waitingListTable.id, String(req.params['id']))).limit(1);
   if (!entry) { res.status(404).json({ error: "Not found" }); return; }
 
@@ -84,7 +84,7 @@ router.patch("/:id/call", requireAuth, async (req: Request, res: Response) => {
 });
 
 // PATCH /api/waiting-list/:id/serve  — mark as serving (→ serving)
-router.patch("/:id/serve", requireAuth, async (req: Request, res: Response) => {
+router.patch("/:id/serve", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const [entry] = await db.select().from(waitingListTable).where(eq(waitingListTable.id, String(req.params['id']))).limit(1);
   if (!entry) { res.status(404).json({ error: "Not found" }); return; }
 
@@ -97,7 +97,7 @@ router.patch("/:id/serve", requireAuth, async (req: Request, res: Response) => {
 });
 
 // PATCH /api/waiting-list/:id/done  — mark as served (→ served)
-router.patch("/:id/done", requireAuth, async (req: Request, res: Response) => {
+router.patch("/:id/done", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const [entry] = await db.select().from(waitingListTable).where(eq(waitingListTable.id, String(req.params['id']))).limit(1);
   if (!entry) { res.status(404).json({ error: "Not found" }); return; }
 
@@ -110,7 +110,7 @@ router.patch("/:id/done", requireAuth, async (req: Request, res: Response) => {
 });
 
 // PATCH /api/waiting-list/:id/cancel  — remove from queue (→ cancelled)
-router.patch("/:id/cancel", requireAuth, async (req: Request, res: Response) => {
+router.patch("/:id/cancel", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const [entry] = await db.select().from(waitingListTable).where(eq(waitingListTable.id, String(req.params['id']))).limit(1);
   if (!entry) { res.status(404).json({ error: "Not found" }); return; }
 

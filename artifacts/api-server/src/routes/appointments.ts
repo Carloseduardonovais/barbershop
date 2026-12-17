@@ -15,7 +15,7 @@ import {
   productMovementsTable,
 } from "@workspace/db";
 import { eq, and, sql, inArray, desc } from "drizzle-orm";
-import { requireAuth, requireAdmin, optionalAuth } from "../middlewares/auth";
+import { requireAuth, requireAdmin, requireProfessional, optionalAuth } from "../middlewares/auth";
 import { sendWhatsApp, buildConfirmationMessage } from "../services/whatsapp";
 import { logger } from "../lib/logger";
 
@@ -70,6 +70,19 @@ async function buildApptDto(appt: typeof appointmentsTable.$inferSelect) {
   };
 }
 
+/** Admin sees everything; professional only their own appointments; client only their own bookings. */
+async function canAccessAppointment(req: Request, appt: typeof appointmentsTable.$inferSelect): Promise<boolean> {
+  const user = req.user;
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  if (user.role === "professional") {
+    const [prof] = await db.select().from(professionalsTable).where(eq(professionalsTable.userId, user.id)).limit(1);
+    return !!prof && prof.id === appt.professionalId;
+  }
+  const [client] = await db.select().from(clientsTable).where(eq(clientsTable.userId, user.id)).limit(1);
+  return !!client && !!appt.clientId && client.id === appt.clientId;
+}
+
 // GET /api/appointments
 router.get("/", requireAuth, async (req: Request, res: Response) => {
   const { professionalId, clientId, date, status, from, to } = req.query;
@@ -116,7 +129,8 @@ router.post("/", optionalAuth, async (req: Request, res: Response) => {
   }
 
   // Resolve clientId — only for authenticated clients
-  let resolvedClientId = clientId;
+  const isStaffUser = req.user?.role === "admin" || req.user?.role === "professional";
+  let resolvedClientId = isStaffUser ? clientId : undefined;
   if (!resolvedClientId && req.user?.role === "client") {
     const [client] = await db.select().from(clientsTable).where(eq(clientsTable.userId, req.user.id)).limit(1);
     if (client) resolvedClientId = client.id;
@@ -140,6 +154,8 @@ router.post("/", optionalAuth, async (req: Request, res: Response) => {
   });
 
   const startTime = new Date(scheduledAt);
+  if (Number.isNaN(startTime.getTime())) { res.status(400).json({ error: "Invalid scheduledAt" }); return; }
+  if (!isStaffUser && startTime.getTime() < Date.now() - 5 * 60 * 1000) { res.status(400).json({ error: "Cannot book in the past" }); return; }
   const endTime = new Date(startTime.getTime() + totalDuration * 60 * 1000);
 
   // Check for scheduling conflicts
@@ -180,7 +196,7 @@ router.post("/", optionalAuth, async (req: Request, res: Response) => {
 
   // ── WhatsApp confirmation ─────────────────────────────────────────────────
   // Fire-and-forget: errors are logged but do NOT fail the response
-  (async () => {
+  await (async () => {
     try {
       const [settingsRow] = await db.select().from(settingsTable).limit(1);
       if (!settingsRow?.whatsappEnabled) return;
@@ -240,15 +256,15 @@ router.post("/", optionalAuth, async (req: Request, res: Response) => {
 // GET /api/appointments/:id
 router.get("/:id", requireAuth, async (req: Request, res: Response) => {
   const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, String(req.params['id']))).limit(1);
-  if (!appt) { res.status(404).json({ error: "Not found" }); return; }
+  if (!appt || !(await canAccessAppointment(req, appt))) { res.status(404).json({ error: "Not found" }); return; }
   res.json(await buildApptDto(appt));
 });
 
-// PATCH /api/appointments/:id
-router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
+// PATCH /api/appointments/:id — staff only (clients cancel through DELETE)
+router.patch("/:id", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const { status, notes } = req.body;
   const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, String(req.params['id']))).limit(1);
-  if (!appt) { res.status(404).json({ error: "Not found" }); return; }
+  if (!appt || !(await canAccessAppointment(req, appt))) { res.status(404).json({ error: "Not found" }); return; }
 
   const ALLOWED_STATUSES = ["pending", "confirmed", "arrived", "in_progress", "completed", "no_show"];
   if (status && !ALLOWED_STATUSES.includes(status)) {
@@ -268,7 +284,7 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
 
   // Fulfill product reservations on completion
   if (status === "completed" && appt.status !== "completed") {
-    (async () => {
+    await (async () => {
       try {
         const { productReservationsTable, productsTable, productMovementsTable } = await import("@workspace/db");
         const { and: andOp, eq: eqOp } = await import("drizzle-orm");
@@ -313,7 +329,7 @@ router.patch("/:id", requireAuth, async (req: Request, res: Response) => {
 router.delete("/:id", requireAuth, async (req: Request, res: Response) => {
   const { reason } = req.body ?? {};
   const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, String(req.params['id']))).limit(1);
-  if (!appt) { res.status(404).json({ error: "Not found" }); return; }
+  if (!appt || !(await canAccessAppointment(req, appt))) { res.status(404).json({ error: "Not found" }); return; }
 
   const role = req.user!.role;
 
@@ -339,7 +355,7 @@ router.delete("/:id", requireAuth, async (req: Request, res: Response) => {
   const [updated] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, appt.id)).limit(1);
 
   // Cancel product reservations
-  (async () => {
+  await (async () => {
     try {
       const { productReservationsTable, productMovementsTable } = await import("@workspace/db");
       const { and: andOp, eq: eqOp } = await import("drizzle-orm");
@@ -353,7 +369,7 @@ router.delete("/:id", requireAuth, async (req: Request, res: Response) => {
   })();
 
   // Fire-and-forget WhatsApp cancellation notification
-  (async () => {
+  await (async () => {
     try {
       const [settings] = await db.select().from(settingsTable).limit(1);
       if (!settings?.whatsappEnabled || !appt.clientId) return;
@@ -385,14 +401,14 @@ router.delete("/:id", requireAuth, async (req: Request, res: Response) => {
 });
 
 // POST /api/appointments/:id/products — record product consumption (barbeiro registers products used)
-router.post("/:id/products", requireAuth, async (req: Request, res: Response) => {
+router.post("/:id/products", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const apptId = String(req.params['id']);
   const { products } = req.body; // [{ productId, quantity }]
 
   if (!products?.length) { res.status(400).json({ error: "products array required" }); return; }
 
   const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, apptId)).limit(1);
-  if (!appt) { res.status(404).json({ error: "Appointment not found" }); return; }
+  if (!appt || !(await canAccessAppointment(req, appt))) { res.status(404).json({ error: "Appointment not found" }); return; }
 
   const results = [];
   for (const { productId, quantity } of products) {
@@ -423,12 +439,14 @@ router.post("/:id/products", requireAuth, async (req: Request, res: Response) =>
 });
 
 // POST /api/appointments/:id/payment  — professionals can also record payment for their own appointments
-router.post("/:id/payment", requireAuth, async (req: Request, res: Response) => {
+router.post("/:id/payment", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const { method, amount } = req.body;
   if (!method || amount === undefined) { res.status(400).json({ error: "method and amount required" }); return; }
 
   const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, String(req.params['id']))).limit(1);
-  if (!appt) { res.status(404).json({ error: "Not found" }); return; }
+  if (!appt || !(await canAccessAppointment(req, appt))) { res.status(404).json({ error: "Not found" }); return; }
+  if (!["pix", "card", "cash"].includes(String(method))) { res.status(400).json({ error: "Invalid method" }); return; }
+  if (!(Number(amount) >= 0)) { res.status(400).json({ error: "Invalid amount" }); return; }
 
   const [payment] = await db.insert(paymentsTable).values({
     appointmentId: appt.id,

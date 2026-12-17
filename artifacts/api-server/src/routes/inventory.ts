@@ -5,10 +5,11 @@ import {
   productMovementsTable,
   productCategoriesTable,
   productReservationsTable,
+  appointmentsTable,
   usersTable,
 } from "@workspace/db";
 import { eq, lte, sql, and, or, isNull, inArray, sum, ne } from "drizzle-orm";
-import { requireAuth, requireAdmin } from "../middlewares/auth";
+import { requireAuth, requireAdmin, requireProfessional, optionalAuth } from "../middlewares/auth";
 import { ObjectStorageService } from "../lib/objectStorage";
 
 const objectStorageService = new ObjectStorageService();
@@ -48,6 +49,12 @@ async function productDto(p: any) {
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };
+}
+
+/** Public/non-admin responses never include the purchase (cost) price. */
+function withoutCost<T extends { costPrice?: unknown }>(dto: T): Omit<T, "costPrice"> {
+  const { costPrice: _cost, ...rest } = dto;
+  return rest;
 }
 
 // ── Upload image ───────────────────────────────────────────────────────────────
@@ -171,7 +178,7 @@ router.get("/stats", requireAuth, requireAdmin, async (_req: Request, res: Respo
 });
 
 // ── Products list ─────────────────────────────────────────────────────────────
-router.get("/", async (req: Request, res: Response) => {
+router.get("/", optionalAuth, async (req: Request, res: Response) => {
   const { lowStock, noStock, active, category, forSale, type } = req.query;
 
   let query = db.select().from(productsTable) as any;
@@ -188,7 +195,8 @@ router.get("/", async (req: Request, res: Response) => {
   if (conditions.length > 0) query = query.where(and(...conditions));
 
   const products = await query.orderBy(productsTable.name);
-  res.json(await Promise.all(products.map(productDto)));
+  const dtos = await Promise.all(products.map(productDto));
+  res.json(req.user?.role === "admin" ? dtos : dtos.map(withoutCost));
 });
 
 // ── Create product ─────────────────────────────────────────────────────────────
@@ -211,10 +219,11 @@ router.post("/", requireAuth, requireAdmin, async (req: Request, res: Response) 
 });
 
 // ── Get product ────────────────────────────────────────────────────────────────
-router.get("/:id", async (req: Request, res: Response) => {
+router.get("/:id", optionalAuth, async (req: Request, res: Response) => {
   const [p] = await db.select().from(productsTable).where(eq(productsTable.id, String(req.params['id']))).limit(1);
   if (!p) { res.status(404).json({ error: "Not found" }); return; }
-  res.json(await productDto(p));
+  const dto = await productDto(p);
+  res.json(req.user?.role === "admin" ? dto : withoutCost(dto));
 });
 
 // ── Update product ─────────────────────────────────────────────────────────────
@@ -247,7 +256,7 @@ router.delete("/:id", requireAuth, requireAdmin, async (req: Request, res: Respo
 });
 
 // ── Get product movements (with performer name) ────────────────────────────────
-router.get("/:id/movements", requireAuth, async (req: Request, res: Response) => {
+router.get("/:id/movements", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const { limit: limitParam } = req.query;
   const limit = Math.min(Number(limitParam ?? 50), 200);
   const movements = await db
@@ -322,19 +331,30 @@ router.post("/:id/movements", requireAuth, requireAdmin, async (req: Request, re
 // ── Create reservations for appointment ────────────────────────────────────────
 // Called after booking creation: POST /api/inventory/reserve
 // Body: { appointmentId, items: [{productId, quantity}] }
-router.post("/reserve", requireAuth, async (req: Request, res: Response) => {
+router.post("/reserve", optionalAuth, async (req: Request, res: Response) => {
   const { appointmentId, items } = req.body ?? {};
-  if (!appointmentId || !Array.isArray(items) || items.length === 0) {
+  if (!appointmentId || !Array.isArray(items) || items.length === 0 || items.length > 30) {
     res.status(400).json({ error: "appointmentId and items[] required" }); return;
+  }
+
+  // Guests can reserve too, but only for an appointment created moments ago and not yet reserved
+  const [appt] = await db.select().from(appointmentsTable).where(eq(appointmentsTable.id, String(appointmentId))).limit(1);
+  if (!appt) { res.status(404).json({ error: "Appointment not found" }); return; }
+  const isStaff = req.user?.role === "admin" || req.user?.role === "professional";
+  if (!isStaff) {
+    const ageMin = (Date.now() - appt.createdAt.getTime()) / 60000;
+    const [already] = await db.select({ id: productReservationsTable.id }).from(productReservationsTable)
+      .where(eq(productReservationsTable.appointmentId, appt.id)).limit(1);
+    if (ageMin > 15 || already) { res.status(403).json({ error: "Reservations can only be created right after booking" }); return; }
   }
 
   const created = [];
   for (const item of items) {
     const { productId, quantity } = item;
-    if (!productId || !quantity || quantity <= 0) continue;
+    if (!productId || !quantity || !(Number(quantity) > 0) || Number(quantity) > 99) continue;
 
     const [product] = await db.select().from(productsTable).where(eq(productsTable.id, String(productId))).limit(1);
-    if (!product) continue;
+    if (!product || !product.active || !product.forSale) continue;
 
     // Check available (stock - pending reservations)
     const [res2] = await db
@@ -371,7 +391,7 @@ router.post("/reserve", requireAuth, async (req: Request, res: Response) => {
 
 // ── Fulfill reservations (on appointment completed) ────────────────────────────
 // Called by the appointment completion flow
-router.post("/fulfill/:appointmentId", requireAuth, async (req: Request, res: Response) => {
+router.post("/fulfill/:appointmentId", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const appointmentId = String(req.params['appointmentId']);
 
   const pending = await db
@@ -401,7 +421,7 @@ router.post("/fulfill/:appointmentId", requireAuth, async (req: Request, res: Re
 });
 
 // ── Cancel reservations (on appointment cancelled) ─────────────────────────────
-router.post("/cancel-reservations/:appointmentId", async (req: Request, res: Response) => {
+router.post("/cancel-reservations/:appointmentId", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const appointmentId = String(req.params['appointmentId']);
 
   const pending = await db
@@ -424,7 +444,7 @@ router.post("/cancel-reservations/:appointmentId", async (req: Request, res: Res
 });
 
 // ── List reservations for appointment ─────────────────────────────────────────
-router.get("/reservations/:appointmentId", requireAuth, async (req: Request, res: Response) => {
+router.get("/reservations/:appointmentId", requireAuth, requireProfessional, async (req: Request, res: Response) => {
   const reservations = await db
     .select()
     .from(productReservationsTable)

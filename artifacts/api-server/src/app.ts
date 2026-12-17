@@ -29,10 +29,16 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "")
 
 // Always allow the Replit dev preview domain (ends with .repl.co or .replit.dev)
 app.use(
-  cors({
-    origin(origin, callback) {
+  cors((req, callback) => {
+    const host = req.headers.host;
+    callback(null, {
+    credentials: true,
+    origin(origin, cb) {
+      const callback = cb;
       // Same-origin / server-to-server requests have no origin
       if (!origin) return callback(null, true);
+      // Same site (e.g. the Netlify site calling its own /api)
+      try { if (host && new URL(origin).host === host) return callback(null, true); } catch { /* ignore */ }
       const replitPattern = /\.(repl\.co|replit\.dev|repl\.run|replit\.app)$/i;
       if (replitPattern.test(origin)) return callback(null, true);
       if (ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
@@ -40,7 +46,7 @@ app.use(
       if (process.env.NODE_ENV !== "production") return callback(null, true);
       callback(new Error(`CORS: ${origin} not allowed`));
     },
-    credentials: true,
+    });
   }),
 );
 

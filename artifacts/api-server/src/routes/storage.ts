@@ -5,7 +5,7 @@ import {
 } from '@workspace/api-zod';
 import { Router, type IRouter, type Request, type Response } from 'express';
 
-import { requireAuth } from '../middlewares/auth';
+import { requireAuth, requireAdmin } from '../middlewares/auth';
 import {
   ObjectNotFoundError,
   ObjectStorageService,
@@ -25,6 +25,7 @@ const objectStorageService = new ObjectStorageService();
 router.post(
   '/uploads/request-url',
   requireAuth,
+  requireAdmin,
   async (req: Request, res: Response) => {
     const parsed = RequestUploadUrlBody.safeParse(req.body);
     if (!parsed.success) {
