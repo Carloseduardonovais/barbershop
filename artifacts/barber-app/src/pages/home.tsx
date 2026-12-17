@@ -212,7 +212,7 @@ export default function HomePage() {
                           )}
                         </div>
                         <p className="font-semibold text-sm mb-1 leading-tight flex-1">{tr(p.name)}</p>
-                        <p className="text-primary text-sm font-bold">{fmt(p.salePrice ?? p.costPrice)}</p>
+                        {p.salePrice != null && <p className="text-primary text-sm font-bold">{fmt(p.salePrice)}</p>}
                         {(p as any).description && <p className="text-muted-foreground text-xs mt-2 line-clamp-2">{tr((p as any).description)}</p>}
                       </motion.div>
                     ))}
@@ -249,7 +249,7 @@ export default function HomePage() {
                           )}
                         </div>
                         <p className="font-semibold text-sm mb-1 leading-tight">{tr(p.name)}</p>
-                        <p className="text-primary text-sm font-bold">{fmt(p.salePrice ?? p.costPrice)}</p>
+                        {p.salePrice != null && <p className="text-primary text-sm font-bold">{fmt(p.salePrice)}</p>}
                         {(p as any).description && <p className="text-muted-foreground text-xs mt-1 line-clamp-2">{tr((p as any).description)}</p>}
                       </motion.div>
                     ))}
